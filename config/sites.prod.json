@@ -1,0 +1,42 @@
+{
+  "environment": "prod",
+  "note": "Each site is its own Cloudflare Pages project, so each is its own HTTPS origin.",
+  "trust_list_validity_days": 75,
+  "sites": {
+    "tidewheel": {
+      "name": "Tidewheel Bikes",
+      "folder": "sites/tidewheel",
+      "network": "tidewheel_passport",
+      "origin": "https://passportloop-tidewheel.pages.dev",
+      "pages_project": "passportloop-tidewheel"
+    },
+    "quayside": {
+      "name": "Quayside Volt Repair",
+      "folder": "sites/quayside",
+      "network": "quayside_repair",
+      "origin": "https://passportloop-quayside.pages.dev",
+      "pages_project": "passportloop-quayside"
+    },
+    "cellbarrow": {
+      "name": "Cellbarrow Fix-It",
+      "folder": "sites/cellbarrow",
+      "network": "cellbarrow_repair",
+      "origin": "https://passportloop-cellbarrow.pages.dev",
+      "pages_project": "passportloop-cellbarrow"
+    },
+    "repaircafe": {
+      "name": "Marrow Point Repair Café",
+      "folder": "sites/repaircafe",
+      "network": "repair_cafe_advisor",
+      "origin": "https://passportloop-repaircafe.pages.dev",
+      "pages_project": "passportloop-repaircafe"
+    },
+    "registry": {
+      "name": "Marrow Point Battery Registry",
+      "folder": "sites/registry",
+      "network": "battery_registry",
+      "origin": "https://passportloop-registry.pages.dev",
+      "pages_project": "passportloop-registry"
+    }
+  }
+}

@@ -312,9 +312,26 @@ export class PassportService {
    * :return: A promise of the release with signature and signer key id.
    */
   static async signRelease(released, env) {
-    const privateJwk = JSON.parse(env.SIGNING_KEY_JWK);
+    const privateJwk = PassportService.signingKey(env);
     const signature = await PassportCrypto.signEs256(CanonicalJson.stringify({ fields: released.fields, facts: released.facts }), privateJwk);
     return { ...released, signature: { alg: "ES256", kid: privateJwk.kid || null, value: signature } };
+  }
+
+  /**
+   * Read Tidewheel's private signing key from the environment.
+   *
+   * A secret set through a Windows pipe can start with a byte-order mark, so it is removed.
+   *
+   * :param env: The environment, with SIGNING_KEY_JWK.
+   * :return: The private JWK.
+   * :raises Error: When the key is not set.
+   */
+  static signingKey(env) {
+    const keyText = String(env.SIGNING_KEY_JWK || "").replace(/^﻿/, "").trim();
+    if (!keyText) {
+      throw new Error("SIGNING_KEY_JWK is not set for this deployment.");
+    }
+    return JSON.parse(keyText);
   }
 
   /**
@@ -390,6 +407,11 @@ export class PassportService {
  * :param env: The environment.
  * :return: A promise of the Response.
  */
-export function handleRequest(request, env) {
-  return PassportService.handle(request, env);
+export async function handleRequest(request, env) {
+  try {
+    return await PassportService.handle(request, env);
+  } catch (error) {
+    // Fail closed with a readable reason; never echo the request or any secret.
+    return PassportService.json({ ok: false, reason: `The passport service failed: ${error?.name || "Error"}: ${String(error?.message || error).slice(0, 200)}` }, 500);
+  }
 }
