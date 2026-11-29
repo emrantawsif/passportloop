@@ -1,0 +1,90 @@
+{
+  "brand": "Tidewheel Bikes passport assistant",
+  "networks": [
+    {
+      "name": "tidewheel_passport",
+      "front_man": "passport_desk",
+      "hocon": "./tidewheel_passport.network.json",
+      "description": "Explains Tidewheel e-bike battery passports: the public facts of any battery, what the locked parts are and who may open them, and the repair dossier for registered repairers asking from their own site.",
+      "tags": [
+        "agentified-website",
+        "battery-passport",
+        "circular-economy"
+      ],
+      "sample_queries": [
+        "What is the carbon footprint and recycled content of battery TW-LMT-000123?",
+        "Show me the passport of TW-LMT-000456.",
+        "Who may see the dismantling instructions of a battery, and why?",
+        "How healthy is battery TW-LMT-000789?",
+        "Can you sell me a new Coastline 500 battery?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [
+    "{{origin.tidewheel}}"
+  ],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Calls only Tidewheel's own passport service (MCP), plus page-local actions."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "tidewheel_passport",
+    "front_man": "passport_desk",
+    "available": false,
+    "reason": "The assistant itself is a static bundle; restricted passport data is served by Tidewheel's own MCP server at /mcp."
+  },
+  "theme": {
+    "primary": "#0f5257"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "tidewheel_passport",
+        "front_man": "passport_desk",
+        "aliases": [
+          "tidewheel_passport",
+          "passport_desk"
+        ],
+        "url": "tidewheel_passport"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_passport_state",
+      "get_passport",
+      "show_passport",
+      "get_access_rules",
+      "share_battery_health"
+    ]
+  },
+  "passportloop": {
+    "role": "battery passport publisher (economic operator)",
+    "regulation": "Regulation (EU) 2023/1542, Article 77",
+    "registry_trust_list": "{{origin.registry}}/trust-list.json",
+    "mcp": "{{origin.tidewheel}}/mcp"
+  }
+}

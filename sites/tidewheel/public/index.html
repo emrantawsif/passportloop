@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tidewheel Bikes · Battery passports</title>
+  <meta name="description" content="Fictional e-bike maker publishing EU battery passports as an open agentic website.">
+  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./assistant.css">
+  <script type="module" src="./js/passport-page.js"></script>
+  <script type="module" src="./site.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="wrap masthead-row">
+      <a class="brand" href="./">
+        <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="none" stroke="currentColor" stroke-width="3"/><path d="M6 23c4-4 8-4 12 0s8 4 12 0 6-3 6-3" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="20" cy="20" r="3" fill="currentColor"/></svg>
+        <span><span class="brand-name">Tidewheel Bikes</span><span class="brand-sub">Battery passports</span></span>
+      </a>
+      <span class="demo-flag">Fictional demo</span>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <h1>Your battery's passport</h1>
+      <p>Every Tidewheel battery has a passport under the QR code on its case, as the EU Battery Regulation asks from 18 February 2027. Anyone can read its public part. Repairers, recyclers and you, the owner, can open more, and only what the rules allow.</p>
+      <form id="lookup-form" class="lookup" novalidate>
+        <label for="passport-id">Passport ID</label>
+        <div class="lookup-row">
+          <input id="passport-id" name="passport_id" list="passport-choices" placeholder="TW-LMT-000123" autocomplete="off" spellcheck="false" maxlength="20" aria-describedby="lookup-message lookup-hint">
+          <button type="submit">Open passport</button>
+        </div>
+        <datalist id="passport-choices"></datalist>
+        <p id="lookup-hint" class="hint">Demo passports: TW-LMT-000123, TW-LMT-000456, TW-LMT-000789.</p>
+        <p id="lookup-message" class="form-error" role="alert" hidden></p>
+      </form>
+    </section>
+
+    <article id="passport" class="passport" hidden aria-labelledby="passport-title">
+      <header class="passport-head">
+        <div>
+          <p class="eyebrow">Battery passport · public view</p>
+          <h2 id="passport-title" tabindex="-1"></h2>
+          <p id="passport-subtitle" class="subtitle"></p>
+        </div>
+        <span class="tier-badge open">Public</span>
+      </header>
+
+      <div class="fact-groups">
+        <section><h3>At a glance</h3><dl id="facts-key" class="facts"></dl></section>
+        <section><h3>Materials and climate</h3><dl id="facts-climate" class="facts"></dl></section>
+        <section><h3>Performance</h3><dl id="facts-performance" class="facts"></dl></section>
+        <section><h3>Safety and end of life</h3><dl id="facts-end" class="facts"></dl></section>
+      </div>
+      <p id="public-facts" class="data-facts"></p>
+
+      <section class="restricted" aria-labelledby="restricted-title">
+        <h3 id="restricted-title">Locked parts of this passport</h3>
+        <p>The regulation keeps these for people with a legitimate interest. Tidewheel's passport service checks who is asking before anything leaves it.</p>
+        <div id="restricted-cards" class="locked-grid"></div>
+        <p class="note">Registered operators are listed by the <a id="registry-link" href="http://127.0.0.3:8084/">Marrow Point Battery Registry</a>.</p>
+      </section>
+
+      <section class="owner" aria-labelledby="owner-title">
+        <h3 id="owner-title">Your battery's health</h3>
+        <p>Own battery <strong id="owner-battery"></strong>? Type the owner code from the card that came with it to see its state of health on this page. Nothing is shared with any other site.</p>
+        <form id="owner-form" class="owner-form" novalidate>
+          <div class="field">
+            <label for="owner-code">Owner code</label>
+            <input id="owner-code" name="owner_code" autocomplete="off" spellcheck="false" maxlength="20" placeholder="TW-XXXX-XXXX" aria-describedby="owner-message">
+          </div>
+          <div class="field">
+            <label for="owner-purpose">Why you want it</label>
+            <select id="owner-purpose" name="purpose">
+              <option value="residual_value_assessment">Check what my battery is still worth and how long it will last</option>
+              <option value="reuse_repurposing_remanufacturing">Prepare it for re-use, repurposing or remanufacturing</option>
+              <option value="energy_market">Offer it to an energy aggregator</option>
+            </select>
+          </div>
+          <button type="submit">Unlock on this page</button>
+        </form>
+        <p id="owner-message" class="form-note" role="status"></p>
+        <section id="health" class="health" hidden aria-labelledby="health-title">
+          <h4 id="health-title" tabindex="-1">State of health</h4>
+          <div class="soh">
+            <span id="soh-value" class="soh-value"></span>
+            <meter id="soh-meter" min="0" max="100" low="60" high="80" optimum="100" value="0" aria-label="State of health"></meter>
+          </div>
+          <dl id="health-facts" class="facts"></dl>
+          <p id="health-facts-line" class="data-facts"></p>
+        </section>
+      </section>
+    </article>
+
+    <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
+      <h2 id="assistant-heading">Ask Tidewheel's passport assistant</h2>
+      <p>It explains any battery's public passport, what the locked parts are and who may open them. Registered repairers get the repair dossier through it from their own site.</p>
+      <p class="assistant-note">Your messages and this page's data go to the LLM provider you choose in the settings below. You confirm anything that cannot be undone before it happens.</p>
+      <p id="assistant-status" role="status">Connecting the assistant… If this message stays, the assistant could not load. You can still use the page directly.</p>
+      <div id="agent-app">
+        <div data-ns-slot="header"></div>
+        <div class="assistant-panels">
+          <div data-ns-slot="chat"></div>
+          <div data-ns-slot="agents"></div>
+        </div>
+        <div data-ns-slot="settings"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap footer">
+    <p>Tidewheel Bikes is a fictional company in the made-up town of Marrow Point. Part of PassportLoop, an open-source demo for the Open Agentic Web Challenge. Not legal advice.</p>
+  </footer>
+</body>
+</html>
