@@ -99,6 +99,7 @@ class SiteBuilder {
     SiteBuilder.writeSiteConfigs(siteConfig, publicKeys);
     SiteBuilder.copyVendorLibrary(siteConfig);
     SiteBuilder.buildNetworks(siteConfig);
+    SiteBuilder.writeHeaders(siteConfig);
     console.log(`built ${environmentName} at ${now.toISOString()}`);
   }
 
@@ -365,6 +366,44 @@ class SiteBuilder {
       }
       const output = execFileSync(process.execPath, [SiteBuilder.KIT_BUILD_SCRIPT, hoconPath, "--manifest", join(publicFolder, "agent-manifest.json")], { encoding: "utf8" });
       console.log(`network ${site.network}:\n${output.trim().split("\n").slice(-4).join("\n")}`);
+    }
+  }
+
+  /**
+   * Write each site's Cloudflare Pages _headers file, with the headers the agentify-website
+   * skill asks a host to send: CORS only on the public agent files, the coded-tool worker's
+   * CSP, and no framing block (other sites load bridge/action-bridge.html in a frame).
+   *
+   * :param siteConfig: The environment's site config.
+   */
+  static writeHeaders(siteConfig) {
+    const corsOpen = "  Access-Control-Allow-Origin: *";
+    for (const site of Object.values(siteConfig.sites)) {
+      const publicFolder = join(SiteBuilder.REPO_ROOT, site.folder, "public");
+      const publicFiles = [
+        "/agent-manifest.json",
+        `/${site.network}.network.json`,
+        "/links.json",
+        "/agent-mcp.json",
+        "/.well-known/*",
+        "/site-config.json",
+        "/trust-list.json",
+        "/data/passports-public.json",
+      ];
+      const lines = [];
+      for (const path of publicFiles) {
+        lines.push(path, corsOpen, "");
+      }
+      lines.push(
+        "/runtime/sandbox-worker.js",
+        "  Content-Security-Policy: default-src 'none'; script-src blob:; connect-src 'none'; worker-src 'none'",
+        "",
+        "/*",
+        "  X-Content-Type-Options: nosniff",
+        "  Referrer-Policy: strict-origin-when-cross-origin",
+        "",
+      );
+      writeFileSync(join(publicFolder, "_headers"), lines.join("\n"), "utf8");
     }
   }
 

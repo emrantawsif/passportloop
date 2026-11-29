@@ -78,7 +78,11 @@ export class ShopService {
       exp: nowSeconds + ShopService.TOKEN_LIFETIME_SECONDS,
       jti: crypto.randomUUID(),
     };
-    const privateJwk = JSON.parse(env.SIGNING_KEY_JWK);
+    const keyText = String(env.SIGNING_KEY_JWK || "").replace(/^﻿/, "").trim();
+    if (!keyText) {
+      throw new Error("SIGNING_KEY_JWK is not set for this deployment.");
+    }
+    const privateJwk = JSON.parse(keyText);
     const token = await OperatorToken.issue(claims, privateJwk, serverConfig.signing_key_id);
     return ShopService.json({
       ok: true,
@@ -111,6 +115,11 @@ export class ShopService {
  * :param env: The environment.
  * :return: A promise of the Response.
  */
-export function handleRequest(request, env) {
-  return ShopService.handle(request, env);
+export async function handleRequest(request, env) {
+  try {
+    return await ShopService.handle(request, env);
+  } catch (error) {
+    // Fail closed with a readable reason; never echo the request or any secret.
+    return ShopService.json({ ok: false, reason: `The shop's service failed: ${error?.name || "Error"}: ${String(error?.message || error).slice(0, 200)}` }, 500);
+  }
 }
