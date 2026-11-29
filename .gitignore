@@ -7,3 +7,12 @@ node_modules/
 *.log
 .DS_Store
 Thumbs.db
+
+# Generated per installation by tools/make_keys.mjs and tools/build_all.mjs
+config/keys.public.json
+sites/*/public/site-config.json
+sites/*/public/vendor/
+sites/*/server/generated/
+sites/registry/public/trust-list.json
+sites/registry/public/.well-known/registry-key.json
+sites/tidewheel/public/data/passports-public.json
