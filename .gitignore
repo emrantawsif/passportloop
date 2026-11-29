@@ -16,3 +16,13 @@ sites/*/server/generated/
 sites/registry/public/trust-list.json
 sites/registry/public/.well-known/registry-key.json
 sites/tidewheel/public/data/passports-public.json
+sites/*/public/site-config.js
+sites/*/public/runtime/
+sites/*/public/*.hocon
+sites/*/public/*.network.json
+sites/*/public/agent-manifest.json
+sites/*/public/links.json
+sites/*/public/agent-mcp.json
+sites/*/public/.well-known/
+sites/*/public/bridge/action-bridge.html
+sites/*/public/bridge/agent-manifest.json
