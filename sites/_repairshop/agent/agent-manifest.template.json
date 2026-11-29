@@ -1,0 +1,81 @@
+{
+  "brand": "{{shop.name}} repair desk",
+  "networks": [
+    {
+      "name": "{{shop.network}}",
+      "front_man": "repair_desk",
+      "hocon": "./{{shop.network}}.network.json",
+      "description": "Quotes e-bike battery repairs from {{shop.name}}'s price list and, for signed-in workshop staff, fetches a battery's repair dossier from Tidewheel Bikes.",
+      "tags": [
+        "agentified-website",
+        "battery-repair",
+        "circular-economy"
+      ],
+      "sample_queries": [
+        "How much does a full re-cell of a Coastline 500 battery cost?",
+        "Quote a repair for battery TW-LMT-000123: state of health 71 %, weakest cell group 58 %.",
+        "Get the repair dossier for TW-LMT-000123.",
+        "Is this shop registered to read battery repair data?",
+        "Can you book my repair for Saturday?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [
+    "{{origin.tidewheel}}"
+  ],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Calls only Tidewheel Bikes' passport network, after the visitor agrees, plus page-local actions."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "{{shop.network}}",
+    "front_man": "repair_desk",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "{{shop.colors.primary}}"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "{{shop.network}}",
+        "front_man": "repair_desk",
+        "aliases": [
+          "{{shop.network}}",
+          "repair_desk"
+        ],
+        "url": "{{shop.network}}"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_shop_info",
+      "quote_repair"
+    ]
+  }
+}

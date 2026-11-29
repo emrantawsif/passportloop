@@ -9,6 +9,9 @@ node_modules/
 Thumbs.db
 
 # Generated per installation by tools/make_keys.mjs and tools/build_all.mjs
+# (the shop sites are rendered in full from sites/_repairshop and config/shops.json)
+sites/quayside/
+sites/cellbarrow/
 config/keys.public.json
 sites/*/public/site-config.json
 sites/*/public/vendor/

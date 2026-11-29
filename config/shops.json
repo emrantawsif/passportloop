@@ -1,0 +1,45 @@
+{
+  "_note": "The two fictional repair shops share one site template (sites/_repairshop). tools/build_all.mjs renders it into sites/quayside and sites/cellbarrow with these settings. Demo staff PINs are in the README so judges can try the workshop flow; the servers keep only their hashes.",
+  "quayside": {
+    "name": "Quayside Volt Repair",
+    "short_name": "Quayside Volt",
+    "network": "quayside_repair",
+    "tagline": "E-bike battery diagnosis and re-celling on the harbour front since 2019",
+    "address": "3 Quay Street, Marrow Point (fictional)",
+    "hours": "Tue–Sat 09:00–17:30",
+    "colors": { "primary": "#1e3a8a", "accent": "#b45309", "soft": "#eef2ff" },
+    "staff_pin": "4821",
+    "pricing": {
+      "diagnosis_eur": 29,
+      "labour_per_group_eur": 35,
+      "labour_full_recell_eur": 95,
+      "bms_replacement_eur": 79,
+      "work_warranty_months": 12
+    }
+  },
+  "cellbarrow": {
+    "name": "Cellbarrow Fix-It",
+    "short_name": "Cellbarrow",
+    "network": "cellbarrow_repair",
+    "tagline": "Fast, cheap battery fixes while you wait",
+    "address": "41 Barrow Lane, Marrow Point (fictional)",
+    "hours": "Mon–Sun 10:00–20:00",
+    "colors": { "primary": "#7f1d1d", "accent": "#a16207", "soft": "#fef2f2" },
+    "staff_pin": "7350",
+    "pricing": {
+      "diagnosis_eur": 15,
+      "labour_per_group_eur": 22,
+      "labour_full_recell_eur": 65,
+      "bms_replacement_eur": 59,
+      "work_warranty_months": 3
+    }
+  },
+  "cell_prices_eur": {
+    "TW-CELL-18650-35": 5.5,
+    "TW-CELL-21700-43": 6.9
+  },
+  "model_cells": {
+    "coastline-500": { "cell_part": "TW-CELL-18650-35", "cells_per_group": 4, "groups": 10 },
+    "harbour-625": { "cell_part": "TW-CELL-21700-43", "cells_per_group": 4, "groups": 10 }
+  }
+}
