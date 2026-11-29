@@ -1,0 +1,87 @@
+{
+  "brand": "Marrow Point Repair Café advisor",
+  "networks": [
+    {
+      "name": "repair_cafe_advisor",
+      "front_man": "owner_guide",
+      "hocon": "./repair_cafe_advisor.network.json",
+      "description": "A neutral advisor that helps e-bike owners decide whether to keep, repair, replace or recycle a battery, from its passport, its owner-shared health, registered repairers' quotes and fixed comparison formulas.",
+      "tags": [
+        "agentified-website",
+        "battery-passport",
+        "circular-economy",
+        "advisor"
+      ],
+      "sample_queries": [
+        "My battery TW-LMT-000123 doesn't last long any more. Is it worth repairing?",
+        "Which repair shops are registered to open battery repair data?",
+        "What is the carbon footprint of battery TW-LMT-000456, and how much would a new one cost?",
+        "Compare my options for TW-LMT-000789. It fell off the bike carrier last month.",
+        "Can you order a new battery for me?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [
+    "{{origin.tidewheel}}",
+    "{{origin.quayside}}",
+    "{{origin.cellbarrow}}"
+  ],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Calls only the partner sites in allowed_peers (Tidewheel's passports and two repair shops), after the visitor agrees, plus page-local actions."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "repair_cafe_advisor",
+    "front_man": "owner_guide",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#2f6b3f"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "repair_cafe_advisor",
+        "front_man": "owner_guide",
+        "aliases": [
+          "repair_cafe_advisor",
+          "owner_guide"
+        ],
+        "url": "repair_cafe_advisor"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_cafe_state",
+      "check_repairer",
+      "compare_options",
+      "record_decision",
+      "compare_battery_options"
+    ]
+  }
+}

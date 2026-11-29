@@ -1,6 +1,6 @@
 {
   "environment": "local",
-  "note": "Each site gets its own host name, so the runtime's key cookie on loopback hosts never reaches another site.",
+  "note": "Each site gets its own host name, so the runtime's key cookie on loopback hosts never reaches another site. Partner sites (Tidewheel, both shops) use the three host names the agentify-website build accepts over http: 127.0.0.1, localhost and [::1]. The café and the registry are never called as partners, so they use *.localhost names, which browsers resolve to this machine.",
   "sites": {
     "tidewheel": {
       "name": "Tidewheel Bikes",
@@ -31,16 +31,16 @@
       "name": "Marrow Point Repair Café",
       "folder": "sites/repaircafe",
       "network": "repair_cafe_advisor",
-      "origin": "http://127.0.0.2:8083",
-      "host": "127.0.0.2",
+      "origin": "http://repaircafe.localhost:8083",
+      "host": "127.0.0.1",
       "port": 8083
     },
     "registry": {
       "name": "Marrow Point Battery Registry",
       "folder": "sites/registry",
       "network": "battery_registry",
-      "origin": "http://127.0.0.3:8084",
-      "host": "127.0.0.3",
+      "origin": "http://registry.localhost:8084",
+      "host": "127.0.0.1",
       "port": 8084
     }
   }
