@@ -1,0 +1,14 @@
+{
+  "name": "@passportloop/access-gate",
+  "version": "0.1.0",
+  "description": "Tiered, purpose-bound, least-disclosure access to EU battery passport data for agentic websites: signed trust lists, revocation, data facts and receipts.",
+  "type": "module",
+  "license": "Apache-2.0",
+  "exports": "./src/index.js",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test \"test/*.test.mjs\""
+  }
+}

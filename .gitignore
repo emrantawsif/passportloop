@@ -1,0 +1,9 @@
+# Never publish keys. The demo's private keys live outside this repository.
+*.private.jwk.json
+secrets/
+.env
+node_modules/
+.wrangler/
+*.log
+.DS_Store
+Thumbs.db
