@@ -1,0 +1,47 @@
+{
+  "environment": "local",
+  "note": "Each site gets its own host name, so the runtime's key cookie on loopback hosts never reaches another site.",
+  "sites": {
+    "tidewheel": {
+      "name": "Tidewheel Bikes",
+      "folder": "sites/tidewheel",
+      "network": "tidewheel_passport",
+      "origin": "http://127.0.0.1:8080",
+      "host": "127.0.0.1",
+      "port": 8080
+    },
+    "quayside": {
+      "name": "Quayside Volt Repair",
+      "folder": "sites/quayside",
+      "network": "quayside_repair",
+      "origin": "http://localhost:8081",
+      "host": "127.0.0.1",
+      "open_as": "localhost",
+      "port": 8081
+    },
+    "cellbarrow": {
+      "name": "Cellbarrow Fix-It",
+      "folder": "sites/cellbarrow",
+      "network": "cellbarrow_repair",
+      "origin": "http://[::1]:8082",
+      "host": "::1",
+      "port": 8082
+    },
+    "repaircafe": {
+      "name": "Marrow Point Repair Café",
+      "folder": "sites/repaircafe",
+      "network": "repair_cafe_advisor",
+      "origin": "http://127.0.0.2:8083",
+      "host": "127.0.0.2",
+      "port": 8083
+    },
+    "registry": {
+      "name": "Marrow Point Battery Registry",
+      "folder": "sites/registry",
+      "network": "battery_registry",
+      "origin": "http://127.0.0.3:8084",
+      "host": "127.0.0.3",
+      "port": 8084
+    }
+  }
+}
