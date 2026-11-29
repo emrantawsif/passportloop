@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Marrow Point Battery Registry</title>
+  <meta name="description" content="Fictional demo registry of operators with a legitimate interest in EU battery passport data.">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./js/registry-page.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="wrap masthead-row">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">MP</span>
+        <span>
+          <span class="brand-name">Marrow Point Battery Registry</span>
+          <span class="brand-sub">Operators with a legitimate interest in battery passport data</span>
+        </span>
+      </div>
+      <span class="demo-flag">Fictional demo</span>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="intro">
+      <h1>Who may open the restricted part of a battery passport?</h1>
+      <p>From 18 February 2027, e-bike, e-scooter, electric-car and large industrial batteries sold in the EU need a battery passport (Regulation (EU) 2023/1542, Article 77). Some of it is public. Dismantling information and data on an individual battery are only for persons with a <em>legitimate interest</em>: repairers, remanufacturers, second-life operators and recyclers, or the battery's own purchaser.</p>
+      <p>This registry is a stand-in for the list the Commission's implementing act under Article 77(9) will define. It signs a short-lived list of operators and their signing keys. Passport services check that signature, the list's dates and each operator's status before they release anything. A revoked operator is refused at once.</p>
+    </section>
+
+    <section class="panel" aria-labelledby="list-title">
+      <div class="panel-head">
+        <h2 id="list-title">Current trust list</h2>
+        <p id="verify-status" class="verify-status" role="status">Checking the signature…</p>
+      </div>
+      <dl class="list-facts" id="list-facts"></dl>
+      <div class="table-scroll">
+        <table class="operators">
+          <caption class="visually-hidden">Registered operators</caption>
+          <thead>
+            <tr><th scope="col">Operator</th><th scope="col">Site</th><th scope="col">Roles</th><th scope="col">Status</th><th scope="col">Certificate</th></tr>
+          </thead>
+          <tbody id="operator-rows"></tbody>
+        </table>
+      </div>
+      <p class="note">Check it yourself: <a href="./trust-list.json">trust-list.json</a> is signed with ES256 over its canonical JSON. The registry's public key is <a href="./.well-known/registry-key.json">/.well-known/registry-key.json</a>.</p>
+    </section>
+
+    <section class="panel">
+      <h2>What each role may read</h2>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th scope="col">Part of the passport</th><th scope="col">Legal basis</th><th scope="col">Who</th></tr></thead>
+          <tbody>
+            <tr><td>Public information on the battery model</td><td>Annex XIII, point 1</td><td>Anyone</td></tr>
+            <tr><td>Detailed composition, part numbers, dismantling and safety information</td><td>Annex XIII, point 2; Art. 77(2)</td><td>Registered repairers, remanufacturers, second-life operators and recyclers, for that purpose</td></tr>
+            <tr><td>State of health, status and usage of one battery</td><td>Annex XIII, point 4; Art. 14(2)</td><td>The battery's purchaser, or a party acting on their behalf, with their consent</td></tr>
+            <tr><td>Test reports</td><td>Annex XIII, point 3</td><td>Notified bodies, market surveillance authorities, the Commission</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap footer">
+    <p>Part of PassportLoop, an open-source demo for the Open Agentic Web Challenge. All organisations, people and data here are fictional. Not legal advice.</p>
+  </footer>
+</body>
+</html>
