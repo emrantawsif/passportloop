@@ -26,6 +26,9 @@ The battery passport concept was first launched at Davos in 2023 by the World Ec
 
 You bring your own LLM key in each site's **AI model settings**, as the challenge intends. Any OpenAI-compatible provider that allows browser calls works, for example OpenRouter or hosted Otari.
 
+- **Quickest free start:** select *Connect with OpenRouter*. If the default free model is busy, open *Advanced settings* and set *Model* to `nvidia/nemotron-3-ultra-550b-a55b:free`, a free model that makes tool calls.
+- **Free limits:** OpenRouter allows 50 free-model requests a day per account until the account has bought 10 credits. One advisor turn with partner calls can use ten or more of them.
+
 **Demo data (all fictional):**
 
 | Battery passport | Owner code (type it only in Tidewheel's window) | Story |
@@ -35,6 +38,8 @@ You bring your own LLM key in each site's **AI model settings**, as the challeng
 | `TW-LMT-000789` | `TW-9V5N-4C7R` | Fell off a carrier and overheated: recycle |
 
 **Workshop staff PINs (demo):** Quayside `4821`, Cellbarrow `7350`.
+
+Each page also has a one-click **Demo** button that fills in these codes and PINs.
 
 ### A two-minute path
 1. **Ask the advisor.** On the Repair Café, ask: *"My battery TW-LMT-000123 doesn't last long any more. Is it worth repairing?"*
