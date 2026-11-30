@@ -55,6 +55,7 @@ tr.total td { font-weight: 800; border-top: 2px solid var(--ink); }
 .quote-summary { margin-top: 0; font-weight: 600; }
 .staff-form { display: grid; grid-template-columns: minmax(160px, 260px) auto; gap: 12px; align-items: end; }
 .staff-active { background: var(--ok-bg); border-radius: 10px; padding: 10px 12px; }
+#staff-demo-sign-in { padding: 6px 12px; font-size: 0.88rem; margin-right: 6px; }
 .hint, .form-note { font-size: 0.9rem; color: var(--ink-soft); }
 .form-error { color: var(--bad); font-weight: 600; }
 .footer { padding: 18px 16px 40px; font-size: 0.85rem; color: var(--ink-soft); }

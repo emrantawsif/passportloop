@@ -4,6 +4,7 @@
 import { PassportStore } from "./passport-store.js";
 import { PassportPolicy } from "../vendor/access-gate/index.js";
 import { SITE_CONFIG } from "../site-config.js";
+import { DEMO_OWNER_CODES } from "./demo-codes.js";
 
 /**
  * The page object: its state, its operations and its rendering.
@@ -29,6 +30,11 @@ export class PassportPage {
     this.fillPassportChoices();
     document.getElementById("lookup-form").addEventListener("submit", this.onLookup.bind(this));
     document.getElementById("owner-form").addEventListener("submit", this.onUnlock.bind(this));
+    document.getElementById("owner-demo-fill").addEventListener("click", () => {
+      const ownerInput = document.getElementById("owner-code");
+      ownerInput.value = DEMO_OWNER_CODES[this.selectedId] || "";
+      ownerInput.focus();
+    });
     const requestedId = new URL(document.URL).searchParams.get("id");
     await this.showPassport(requestedId || PassportStore.passportIds()[0]);
   }

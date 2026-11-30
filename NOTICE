@@ -7,7 +7,7 @@ Each site under sites/ includes a copy of the browser runtime from the
 agentify-website skill of the Open Agentic Web Challenge repository
 (https://github.com/cognizant-ai-labs/agentic-web, skills/agentify-website/runtime),
 which is licensed under the Apache License, Version 2.0. Its own LICENSE.txt is kept
-next to it. Templates from that skill were adapted for the sites' assistants.
+next to it, unchanged. Templates from that skill were adapted for the sites' assistants.
 
 Passport fields and access tiers follow Regulation (EU) 2023/1542 (the EU Battery
 Regulation), Article 77, Article 14 and Annexes VI and XIII, (c) European Union,

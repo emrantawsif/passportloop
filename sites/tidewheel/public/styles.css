@@ -87,6 +87,7 @@ label { font-weight: 600; display: block; margin-bottom: 4px; }
 button.secondary { background: transparent; color: var(--teal); border: 1px solid var(--teal); }
 button.secondary:hover { background: #e7f1f0; }
 .field { margin-top: 6px; }
+.demo-fill, #owner-demo-fill { padding: 6px 12px; font-size: 0.88rem; margin: 8px 6px 0 0; }
 
 @media (max-width: 700px) {
   .owner-form { grid-template-columns: 1fr; }
