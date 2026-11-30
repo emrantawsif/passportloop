@@ -29,6 +29,7 @@ export class ShopPage {
     document.getElementById("quote-form").addEventListener("submit", this.onQuote.bind(this));
     document.getElementById("staff-form").addEventListener("submit", this.onSignIn.bind(this));
     document.getElementById("staff-sign-out").addEventListener("click", this.onSignOut.bind(this));
+    document.getElementById("staff-demo-sign-in").addEventListener("click", this.onDemoSignIn.bind(this));
     document.getElementById("registry-link").href = `${SITE_CONFIG.origins.registry}/`;
     document.getElementById("tidewheel-link").href = `${SITE_CONFIG.origins.tidewheel}/`;
     WorkshopSession.onChange(this.renderSession.bind(this));
@@ -162,6 +163,16 @@ export class ShopPage {
     message.textContent = "Signing in…";
     const answer = await WorkshopSession.signIn(pinInput.value);
     pinInput.value = "";
+    message.textContent = answer.ok ? "" : answer.reason;
+  }
+
+  /**
+   * Demo only: sign in with the fictional demo staff PIN, so judges need not type it.
+   */
+  async onDemoSignIn() {
+    const message = document.getElementById("staff-message");
+    message.textContent = "Signing in with the demo PIN…";
+    const answer = await WorkshopSession.signIn(SHOP.demo_pin);
     message.textContent = answer.ok ? "" : answer.reason;
   }
 

@@ -8,6 +8,7 @@
 // Tidewheel's passport service release the data, signed, with its data facts. The calling
 // assistant gets the report and a receipt, never the code.
 import { PassportStore } from "../js/passport-store.js";
+import { DEMO_OWNER_CODES } from "../js/demo-codes.js";
 import { PassportPolicy } from "../vendor/access-gate/index.js";
 import { SITE_CONFIG } from "../site-config.js";
 
@@ -196,6 +197,16 @@ export class HealthWindow {
     state.message.setAttribute("role", "alert");
     input.setAttribute("aria-describedby", state.message.id);
     field.append(label, input, state.message);
+    const demoCode = DEMO_OWNER_CODES[state.battery.passport_id];
+    if (demoCode) {
+      const demoButton = HealthWindow.element("button", "Demo: fill in this battery's demo owner code", "secondary demo-fill");
+      demoButton.type = "button";
+      demoButton.addEventListener("click", () => {
+        input.value = demoCode;
+        input.focus();
+      });
+      field.append(demoButton, HealthWindow.element("p", "Fictional demo battery. A real owner types the code from the card that came with the battery.", "note"));
+    }
     const shareButton = HealthWindow.element("button", `Share with ${state.caller}`);
     shareButton.type = "submit";
     const declineButton = HealthWindow.element("button", "Don't share", "secondary");
