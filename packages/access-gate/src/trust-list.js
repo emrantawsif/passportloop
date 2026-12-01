@@ -6,15 +6,17 @@ import { PassportCrypto } from "./passport-crypto.js";
  *
  * The signed form is {payload, signature: {alg: "ES256", kid, value}}. The signature
  * covers the canonical JSON of the payload. The payload has issuer, version, issued_at,
- * valid_until and operators. Each operator has its origin, name, roles and status
- * ("active" or "revoked"), with revoked_at and reason when it is revoked.
+ * valid_until and operators. Each operator has its origin, name, roles, status ("active"
+ * or "revoked"), certificate and public_jwk, the public key that verifies its access
+ * tokens. A revoked entry adds revoked_at and reason. An entry may also set valid_until.
  */
 export class TrustList {
   /**
    * Verify a signed trust list: its signature, its dates and its shape.
    *
-   * It fails closed. A list that is unsigned, badly signed, from the future or past its
-   * valid_until is refused, so a stale revocation can never be ignored.
+   * A list that is unsigned, badly signed, issued in the future or past its valid_until is
+   * refused. A list issued before a revocation is still accepted until its own valid_until,
+   * so valid_until sets how long an old list can hide a revocation.
    *
    * :param signedList: The signed list as parsed JSON.
    * :param registryPublicJwk: The registry's public key, pinned by the verifier.

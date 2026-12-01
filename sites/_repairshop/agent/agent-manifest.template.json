@@ -1,11 +1,11 @@
 {
-  "brand": "{{shop.name}} repair desk",
+  "brand": "{{shop.short_name}} repair desk",
   "networks": [
     {
       "name": "{{shop.network}}",
       "front_man": "repair_desk",
       "hocon": "./{{shop.network}}.network.json",
-      "description": "Quotes e-bike battery repairs from {{shop.name}}'s price list and, for signed-in workshop staff, fetches a battery's repair dossier from Tidewheel Bikes.",
+      "description": "Quotes e-bike battery repairs from {{shop.name}}'s price list and, for signed-in workshop staff, asks Tidewheel Bikes for a battery's repair dossier.",
       "tags": [
         "agentified-website",
         "battery-repair",
@@ -15,7 +15,7 @@
         "How much does a full re-cell of a Coastline 500 battery cost?",
         "Quote a repair for battery TW-LMT-000123: state of health 71 %, weakest cell group 58 %.",
         "Get the repair dossier for TW-LMT-000123.",
-        "Is this shop registered to read battery repair data?",
+        "Is this shop registered to read repair dossiers?",
         "Can you book my repair for Saturday?"
       ]
     }
@@ -38,7 +38,7 @@
     "network": "{{shop.network}}",
     "front_man": "repair_desk",
     "available": false,
-    "reason": "This is a static bundle; a public MCP facade requires an application host."
+    "reason": "The assistant itself is a static bundle. The shop's server only signs short-lived tokens for its signed-in staff."
   },
   "theme": {
     "primary": "{{shop.colors.primary}}"

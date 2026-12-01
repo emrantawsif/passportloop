@@ -29,7 +29,7 @@ class SiteActions {
   static stateAction() {
     return {
       name: "get_cafe_state",
-      description: "Read this page: the registry's verified list of registered repairers, the comparison shown on the page, the owner's recorded decisions with their receipts, and links to Tidewheel's passports, both repair shops and the registry. Changes nothing. Call it before answering about the comparison or past decisions, and again in each turn that needs it.",
+      description: "Read this page: the registry's verified list of operators and their status, the comparison shown on the page, the owner's recorded decisions with their receipts, and links to Tidewheel's passports, both repair shops and the registry. Changes nothing. Call it before answering about the comparison or past decisions, and again in each turn that needs it.",
       effect: "read",
       inputSchema: { type: "object", properties: {}, additionalProperties: false },
       execute: () => App.page.getState(),
@@ -44,14 +44,14 @@ class SiteActions {
   static checkRepairerAction() {
     return {
       name: "check_repairer",
-      description: "Check one repair shop in the registry's signed trust list, verified in this browser: whether it is registered, its roles, its certificate, and if its credential was revoked, when and why. Changes nothing. Call it before recommending or comparing a shop.",
+      description: "Check one repair shop in the registry's signed trust list, verified in this browser: whether it is registered, its roles, its certificate, and if its registry credential was revoked, when and why. Changes nothing. Call it when the visitor asks about a shop's registration. website_compare_options reads each shop's status from the registry itself, so a comparison needs no separate check.",
       effect: "read",
       inputSchema: {
         type: "object",
         additionalProperties: false,
         required: ["shop"],
         properties: {
-          shop: { type: "string", minLength: 2, maxLength: 120, description: "The shop's name, such as Quayside Volt Repair, or its site address." },
+          shop: { type: "string", minLength: 2, maxLength: 120, description: "The shop's name exactly as the shop gives it, such as Cellbarrow Fix-It, or its site address." },
         },
       },
       execute: (args) => App.page.checkRepairer(args.shop),
@@ -66,7 +66,7 @@ class SiteActions {
   static compareAction() {
     return {
       name: "compare_options",
-      description: "Call it only when the visitor asks to compare their options. Compares keeping, repairing at each quoted shop, buying new and recycling one battery with fixed formulas: cost, range now, useful years, cost per useful year and extra CO2, with flags for safety events and unregistered shops. Shows the table on the page and returns it. Battery facts come from the public passport, health values from the owner's shared health report, quotes from the shops; pass the numbers exactly as those results gave them.",
+      description: "Call it only when the visitor asks about their options, such as whether a repair is worth it. Compares keeping, repairing at each quoted shop, buying new and recycling one battery with fixed formulas: cost, range now, useful years, cost per useful year and extra CO2, with flags for safety events and for shops without an active registration. Shows the table on the page and returns it. Battery facts come from the public passport, health values from the owner's shared health report, and quotes from the shops. Pass the numbers exactly as those results gave them.",
       effect: "write",
       inputSchema: {
         type: "object",
@@ -87,17 +87,17 @@ class SiteActions {
           quotes: {
             type: "array",
             maxItems: 6,
-            description: "One entry per shop quote.",
+            description: "One entry per shop quote with a total and an expected state of health after the repair. Leave out a quote that is only a safety inspection, because it has no expected state of health.",
             items: {
               type: "object",
               additionalProperties: false,
               required: ["shop", "total_eur", "expected_soh_after_pct"],
               properties: {
-                shop: { type: "string", maxLength: 80, description: "The shop's name." },
-                registry_status: { type: "string", enum: ["active", "revoked", "unknown", "not_registered"], description: "From check_repairer." },
+                shop: { type: "string", maxLength: 80, description: "The shop's name exactly as its quote gives it, such as Quayside Volt Repair. The page looks up its registry status by this name." },
+                registry_status: { type: "string", enum: ["active", "revoked", "unknown", "not_registered"], description: "Read from the registry on this page. A value given here is replaced." },
                 total_eur: { type: "number", minimum: 0, maximum: 10000, description: "The quote's total." },
                 expected_soh_after_pct: { type: "number", minimum: 0, maximum: 100, description: "The quote's expected state of health after the repair." },
-                cells_replaced_share: { type: "number", minimum: 0, maximum: 1, description: "Share of cells replaced: 0.1 for one of ten groups, 1 for a full re-cell." },
+                cells_replaced_share: { type: "number", minimum: 0, maximum: 1, description: "Share of cells the quote replaces: 0 for a check-up, 0.1 for the weakest cell group (one of ten), 1 for a full re-cell. Without it the comparison assumes a full re-cell." },
                 work_warranty_months: { type: "integer", minimum: 0, maximum: 60, description: "The quote's warranty on work." },
                 valid_until: { type: "string", maxLength: 10, description: "The quote's validity date." },
               },
@@ -117,7 +117,7 @@ class SiteActions {
   static decisionAction() {
     return {
       name: "record_decision",
-      description: "Record the owner's own choice among the options on the page, with a hash-chained receipt kept in this browser. First ask the owner which option they choose; never choose for them. Call website_get_cafe_state first in the same turn to use an option id from the comparison on the page. The browser asks the owner to confirm. Returns the receipt, or ok false with a reason.",
+      description: "Record the owner's own choice among the options on the page, with a hash-chained receipt kept in this browser. First ask the owner which option they choose; never choose for them. In the turn you call it, first call website_get_cafe_state and wait for its result, then use an option id from the comparison on the page. The browser asks the owner to confirm. Returns the receipt, or ok false with a reason.",
       effect: "irreversible",
       inputSchema: {
         type: "object",

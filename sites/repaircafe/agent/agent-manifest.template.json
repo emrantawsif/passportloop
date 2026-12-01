@@ -5,7 +5,7 @@
       "name": "repair_cafe_advisor",
       "front_man": "owner_guide",
       "hocon": "./repair_cafe_advisor.network.json",
-      "description": "A neutral advisor that helps e-bike owners decide whether to keep, repair, replace or recycle a battery, from its passport, its owner-shared health, registered repairers' quotes and fixed comparison formulas.",
+      "description": "A neutral advisor that helps e-bike owners decide whether to keep, repair, replace or recycle a battery. It reads the battery's passport, asks the owner to share its health, gets quotes from two repair shops and compares the options with fixed formulas.",
       "tags": [
         "agentified-website",
         "battery-passport",
@@ -14,9 +14,9 @@
       ],
       "sample_queries": [
         "My battery TW-LMT-000123 doesn't last long any more. Is it worth repairing?",
-        "Which repair shops are registered to open battery repair data?",
+        "Which repair shops are registered to read repair dossiers?",
         "What is the carbon footprint of battery TW-LMT-000456, and how much would a new one cost?",
-        "Compare my options for TW-LMT-000789. It fell off the bike carrier last month.",
+        "Compare my options for TW-LMT-000789. It fell off the bike carrier in October.",
         "Can you order a new battery for me?"
       ]
     }

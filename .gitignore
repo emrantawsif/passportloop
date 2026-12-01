@@ -30,3 +30,4 @@ sites/*/public/.well-known/
 sites/*/public/bridge/action-bridge.html
 sites/*/public/bridge/agent-manifest.json
 sites/*/public/_headers
+sites/*/public/404.html

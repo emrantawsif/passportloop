@@ -78,7 +78,11 @@ export class PassportStore {
     await PassportStore.load();
     const battery = PassportStore.battery(passportId);
     if (!battery) {
-      return { ok: false, reason: `There is no Tidewheel battery passport "${passportId}". Passport ids look like TW-LMT-000123 and are under the QR code on the battery.` };
+      const typedId = String(passportId || "").trim();
+      const reason = typedId
+        ? `There is no Tidewheel battery passport "${typedId}". Passport IDs look like TW-LMT-000123 and are printed under the QR code on the battery.`
+        : "Type a passport ID, such as TW-LMT-000123.";
+      return { ok: false, reason: reason };
     }
     const model = PassportStore.publicData.models[battery.model];
     const record = {
@@ -104,29 +108,34 @@ export class PassportStore {
   }
 
   /**
-   * What the public view leaves out, and how each part can be reached.
+   * What the public view leaves out, and how each part can be reached. Each part names its
+   * tier, a key of PassportPolicy.TIERS.
    *
    * :return: One line per restricted part.
    */
   static restrictedParts() {
     return [
       {
-        part: "Repair and dismantling dossier (detailed composition, part numbers, dismantling steps, tools, safety)",
+        part: "Repair dossier",
+        tier: "legitimate_interest_model",
+        contents: "Detailed composition, part numbers and spare part sources, dismantling steps, tools and safety measures.",
         legal_basis: PassportPolicy.TIERS.legitimate_interest_model.legal_basis,
         who: "Registered repairers, remanufacturers, second-life operators and recyclers",
-        how: "From the operator's own signed-in site, which sends its registry-checked access token to Tidewheel's passport service.",
+        how: "Staff sign in on their company's own site, and Tidewheel checks the company in the registry.",
       },
       {
         part: "This battery's state of health, status and usage",
+        tier: "individual",
         legal_basis: PassportPolicy.TIERS.individual.legal_basis,
-        who: "The battery's purchaser, or a site acting on their behalf",
-        how: "The owner types the code from their purchase card on Tidewheel's own page or window and chooses which site may receive it.",
+        who: "The battery's owner, or a site acting for them",
+        how: "On a Tidewheel page, the owner types the code from the card that came with the battery. Only the site the owner approves gets the data.",
       },
       {
         part: "Test reports",
+        tier: "authority",
         legal_basis: PassportPolicy.TIERS.authority.legal_basis,
         who: "Notified bodies, market surveillance authorities and the Commission",
-        how: "Not available through this site's assistant.",
+        how: "Authorities request them from Tidewheel directly. This site does not publish them.",
       },
     ];
   }
@@ -139,12 +148,13 @@ export class PassportStore {
   static accessRules() {
     return {
       regulation: "Regulation (EU) 2023/1542 (EU Battery Regulation), Article 77, Article 14 and Annex XIII",
-      passport_mandatory_from: "2027-02-18, for LMT batteries (e-bikes, e-scooters), EV batteries and industrial batteries above 2 kWh",
+      passport_mandatory_from: "2027-02-18, for LMT batteries (e-bikes, e-scooters), EV batteries and industrial batteries above 2 kWh placed on the market or put into service from that date (Article 77(1))",
       tiers: Object.entries(PassportPolicy.TIERS).map(([tierName, tier]) => ({ tier: tierName, label: tier.label, legal_basis: tier.legal_basis })),
+      restricted_parts: PassportStore.restrictedParts(),
       battery_model_purposes: Object.entries(PassportPolicy.MODEL_PURPOSES).map(([purpose, role]) => ({ purpose: purpose, registry_role_needed: role })),
       individual_battery_purposes: Object.entries(PassportPolicy.INDIVIDUAL_PURPOSES).map(([purpose, text]) => ({ purpose: purpose, basis: text })),
       registry: {
-        name: SITE_CONFIG.origins.registry ? "Marrow Point Battery Registry (fictional)" : "none",
+        name: SITE_CONFIG.origins.registry ? "Marrow Point Battery Registry" : "none",
         trust_list: SITE_CONFIG.registry_trust_list_url,
         note: "Who counts as a person with a legitimate interest is for the Commission's implementing act under Article 77(9); this demo uses a signed registry list in its place.",
       },

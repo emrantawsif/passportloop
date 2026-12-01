@@ -1,0 +1,186 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000" role="img" aria-labelledby="pl-title pl-desc">
+  <title id="pl-title">PassportLoop architecture</title>
+  <desc id="pl-desc">Five sites, each on its own origin. The visitor's browser runs the Marrow Point Repair Café page with the agentify-website runtime and the visitor's own AI provider key. The café asks Tidewheel Bikes for the public passport, and for health data only after the owner types the owner code in Tidewheel's own window. It asks Quayside Volt Repair and Cellbarrow Fix-It for quotes and checks the Marrow Point Battery Registry's signed list in the browser. For signed-in workshop staff, Quayside sends Tidewheel's MCP server a repair dossier request with a 15-minute operator token in a private header that no model sees, and Tidewheel checks the operator with the registry. Tidewheel refuses the same request from Cellbarrow because its registry credential was revoked. A consent card, or for the health data the runtime's window card, appears before another site's agents act for the café or a shop.</desc>
+  <defs>
+    <style>
+      text { font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; fill: #1a1a1a; }
+      .t-title { font-size: 30px; font-weight: 700; fill: #111111; }
+      .t-name { font-size: 26px; font-weight: 700; fill: #ffffff; }
+      .t-role { font-size: 18px; fill: #2b2b2b; }
+      .t-chip { font-size: 18px; font-weight: 600; fill: #1a1a1a; }
+      .t-body { font-size: 18px; fill: #2b2b2b; }
+      .t-lbl { font-size: 18px; fill: #1a1a1a; }
+      .t-note { font-size: 18px; fill: #555555; }
+      .t-refused { font-size: 18px; fill: #b3261e; }
+      .t-frame { font-size: 20px; font-weight: 600; fill: #202124; }
+      .t-foot { font-size: 18px; fill: #3a3a3a; }
+      .mid { text-anchor: middle; }
+      .arrow { stroke: #333333; stroke-width: 2.5; fill: none; }
+      .arrow-refused { stroke: #b3261e; stroke-dasharray: 10 7; }
+    </style>
+    <marker id="ah" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto">
+      <path d="M0,1 L14,7 L0,13 Z" fill="#333333"/>
+    </marker>
+    <marker id="ah-red" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto">
+      <path d="M0,1 L14,7 L0,13 Z" fill="#b3261e"/>
+    </marker>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="1600" height="1000" fill="#ffffff"/>
+
+  <!-- Title and legend -->
+  <text class="t-title" x="32" y="58">PassportLoop architecture</text>
+  <line x1="962" y1="32" x2="1004" y2="32" stroke="#333333" stroke-width="2.5" marker-end="url(#ah)"/>
+  <circle cx="962" cy="32" r="4" fill="#333333"/>
+  <text class="t-lbl" x="1020" y="38">Arrows run from the site that asks to the site that answers</text>
+  <g class="mark" transform="translate(971,56)">
+    <rect width="24" height="24" rx="6" fill="#fff4d6" stroke="#8a5300" stroke-width="2"/>
+    <path d="M6,12.5 L10.5,17 L18,7.5" fill="none" stroke="#8a5300" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text class="t-lbl" x="1020" y="74">Consent card or window card before another site's agents act</text>
+
+  <!-- Visitor's browser -->
+  <rect class="frame" x="32" y="100" width="360" height="805" rx="16" fill="#f4f5f7"/>
+  <path d="M32,146 V116 A16,16 0 0 1 48,100 H376 A16,16 0 0 1 392,116 V146 Z" fill="#e2e5e9"/>
+  <line x1="32" y1="146" x2="392" y2="146" stroke="#c3c8ce" stroke-width="1.5"/>
+  <rect x="32" y="100" width="360" height="805" rx="16" fill="none" stroke="#5f6368" stroke-width="2"/>
+  <circle cx="56" cy="123" r="6" fill="#aab0b7"/>
+  <circle cx="76" cy="123" r="6" fill="#aab0b7"/>
+  <circle cx="96" cy="123" r="6" fill="#aab0b7"/>
+  <text class="t-frame" x="114" y="130">Visitor's browser</text>
+
+  <circle cx="64" cy="168" r="11" fill="#3c4043"/>
+  <path d="M45,205 C45,184 83,184 83,205 Z" fill="#3c4043"/>
+  <text class="t-frame" x="96" y="194">Battery owner</text>
+
+  <!-- Repair Café page -->
+  <rect class="box" x="48" y="214" width="328" height="679" rx="14" fill="#ffffff"/>
+  <path d="M48,300 V228 A14,14 0 0 1 62,214 H362 A14,14 0 0 1 376,228 V300 Z" fill="#2f6b3f"/>
+  <rect x="48" y="214" width="328" height="679" rx="14" fill="none" stroke="#2f6b3f" stroke-width="2.5"/>
+  <text class="t-name mid" x="212" y="249">Marrow Point</text>
+  <text class="t-name mid" x="212" y="282">Repair Café</text>
+  <text class="t-role mid" x="212" y="330">Neutral advisor, the start page</text>
+
+  <rect class="box" x="60" y="372" width="304" height="96" rx="10" fill="#edf4ef" stroke="#2f6b3f" stroke-width="1.5"/>
+  <text class="t-chip mid" x="212" y="400">agentify-website runtime</text>
+  <text class="t-body mid" x="212" y="424">Runs the café's agents and the</text>
+  <text class="t-body mid" x="212" y="448">partner networks it loads</text>
+
+  <rect class="box" x="60" y="522" width="304" height="96" rx="10" fill="#edf4ef" stroke="#2f6b3f" stroke-width="1.5"/>
+  <text class="t-chip mid" x="212" y="550">Visitor's own key (BYOK)</text>
+  <text class="t-body mid" x="212" y="574">sent only to the AI provider</text>
+  <text class="t-body mid" x="212" y="598">the visitor chose</text>
+
+  <rect class="box" x="60" y="672" width="304" height="96" rx="10" fill="#edf4ef" stroke="#2f6b3f" stroke-width="1.5"/>
+  <text class="t-chip mid" x="212" y="700">Fixed-formula comparison</text>
+  <text class="t-body mid" x="212" y="724">keep, repair, replace or recycle</text>
+  <text class="t-body mid" x="212" y="748">and a hash-chained receipt</text>
+
+  <rect class="box" x="60" y="816" width="304" height="64" rx="10" fill="#edf4ef" stroke="#2f6b3f" stroke-width="1.5"/>
+  <text class="t-chip mid" x="212" y="842">Registry check</text>
+  <text class="t-body mid" x="212" y="866">flags a revoked shop</text>
+
+  <!-- Tidewheel Bikes -->
+  <rect class="box" x="1270" y="100" width="298" height="615" rx="14" fill="#ffffff"/>
+  <path d="M1270,156 V114 A14,14 0 0 1 1284,100 H1554 A14,14 0 0 1 1568,114 V156 Z" fill="#0f5257"/>
+  <rect x="1270" y="100" width="298" height="615" rx="14" fill="none" stroke="#0f5257" stroke-width="2.5"/>
+  <text class="t-name mid" x="1419" y="137">Tidewheel Bikes</text>
+  <text class="t-role mid" x="1419" y="188">E-bike maker</text>
+  <text class="t-role mid" x="1419" y="212">Publishes battery passports</text>
+  <rect class="box" x="1288" y="232" width="262" height="46" rx="10" fill="#e7f1f2" stroke="#0f5257" stroke-width="1.5"/>
+  <text class="t-chip mid" x="1419" y="261">Public passport</text>
+  <rect class="box" x="1288" y="332" width="262" height="46" rx="10" fill="#e7f1f2" stroke="#0f5257" stroke-width="1.5"/>
+  <text class="t-chip mid" x="1419" y="361">Owner-code window</text>
+  <rect class="box" x="1288" y="440" width="262" height="260" rx="10" fill="#e7f1f2" stroke="#0f5257" stroke-width="1.5"/>
+  <text class="t-chip mid" x="1419" y="548">MCP server</text>
+  <text class="t-body mid" x="1419" y="574">signed repair dossiers</text>
+  <text class="t-body mid" x="1419" y="598">for registered operators</text>
+
+  <!-- Quayside Volt Repair -->
+  <rect class="box" x="540" y="440" width="320" height="110" rx="14" fill="#ffffff"/>
+  <path d="M540,494 V454 A14,14 0 0 1 554,440 H846 A14,14 0 0 1 860,454 V494 Z" fill="#1e3a8a"/>
+  <rect x="540" y="440" width="320" height="110" rx="14" fill="none" stroke="#1e3a8a" stroke-width="2.5"/>
+  <text class="t-name mid" x="700" y="476">Quayside Volt Repair</text>
+  <text class="t-role mid" x="700" y="528">Registered repairer</text>
+
+  <!-- Cellbarrow Fix-It -->
+  <rect class="box" x="540" y="590" width="320" height="110" rx="14" fill="#ffffff"/>
+  <path d="M540,644 V604 A14,14 0 0 1 554,590 H846 A14,14 0 0 1 860,604 V644 Z" fill="#7f1d1d"/>
+  <rect x="540" y="590" width="320" height="110" rx="14" fill="none" stroke="#7f1d1d" stroke-width="2.5"/>
+  <text class="t-name mid" x="700" y="626">Cellbarrow Fix-It</text>
+  <text class="t-role mid" x="700" y="678">Registry credential revoked</text>
+
+  <!-- Marrow Point Battery Registry -->
+  <rect class="box" x="1270" y="775" width="298" height="130" rx="14" fill="#ffffff"/>
+  <path d="M1270,861 V789 A14,14 0 0 1 1284,775 H1554 A14,14 0 0 1 1568,789 V861 Z" fill="#1d3f72"/>
+  <rect x="1270" y="775" width="298" height="130" rx="14" fill="none" stroke="#1d3f72" stroke-width="2.5"/>
+  <text class="t-name mid" x="1419" y="810">Marrow Point</text>
+  <text class="t-name mid" x="1419" y="843">Battery Registry</text>
+  <text class="t-role mid" x="1419" y="889">Signed trust list of operators</text>
+
+  <!-- Arrows -->
+  <line class="arrow" x1="376" y1="255" x2="1270" y2="255" marker-end="url(#ah)"/>
+  <line class="arrow" x1="376" y1="355" x2="1270" y2="355" marker-end="url(#ah)"/>
+  <line class="arrow" x1="376" y1="495" x2="540" y2="495" marker-end="url(#ah)"/>
+  <line class="arrow" x1="860" y1="495" x2="1270" y2="495" marker-end="url(#ah)"/>
+  <line class="arrow" x1="376" y1="645" x2="540" y2="645" marker-end="url(#ah)"/>
+  <line class="arrow arrow-refused" x1="860" y1="645" x2="1270" y2="645" marker-end="url(#ah-red)"/>
+  <line class="arrow" x1="376" y1="850" x2="1270" y2="850" marker-end="url(#ah)"/>
+  <line class="arrow" x1="1340" y1="715" x2="1340" y2="775" marker-end="url(#ah)"/>
+
+  <g fill="#333333">
+    <circle cx="376" cy="255" r="4.5"/>
+    <circle cx="376" cy="355" r="4.5"/>
+    <circle cx="376" cy="495" r="4.5"/>
+    <circle cx="860" cy="495" r="4.5"/>
+    <circle cx="376" cy="645" r="4.5"/>
+    <circle cx="376" cy="850" r="4.5"/>
+    <circle cx="1340" cy="715" r="4.5"/>
+  </g>
+  <circle cx="860" cy="645" r="4.5" fill="#b3261e"/>
+
+  <!-- Consent marks -->
+  <g class="mark" transform="translate(404,243)">
+    <rect width="24" height="24" rx="6" fill="#fff4d6" stroke="#8a5300" stroke-width="2"/>
+    <path d="M6,12.5 L10.5,17 L18,7.5" fill="none" stroke="#8a5300" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g class="mark" transform="translate(404,343)">
+    <rect width="24" height="24" rx="6" fill="#fff4d6" stroke="#8a5300" stroke-width="2"/>
+    <path d="M6,12.5 L10.5,17 L18,7.5" fill="none" stroke="#8a5300" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g class="mark" transform="translate(404,483)">
+    <rect width="24" height="24" rx="6" fill="#fff4d6" stroke="#8a5300" stroke-width="2"/>
+    <path d="M6,12.5 L10.5,17 L18,7.5" fill="none" stroke="#8a5300" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g class="mark" transform="translate(404,633)">
+    <rect width="24" height="24" rx="6" fill="#fff4d6" stroke="#8a5300" stroke-width="2"/>
+    <path d="M6,12.5 L10.5,17 L18,7.5" fill="none" stroke="#8a5300" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g class="mark" transform="translate(872,483)">
+    <rect width="24" height="24" rx="6" fill="#fff4d6" stroke="#8a5300" stroke-width="2"/>
+    <path d="M6,12.5 L10.5,17 L18,7.5" fill="none" stroke="#8a5300" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g class="mark" transform="translate(872,633)">
+    <rect width="24" height="24" rx="6" fill="#fff4d6" stroke="#8a5300" stroke-width="2"/>
+    <path d="M6,12.5 L10.5,17 L18,7.5" fill="none" stroke="#8a5300" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <!-- Arrow labels -->
+  <text class="t-lbl mid" x="849" y="237">public passport</text>
+  <text class="t-lbl mid" x="849" y="337">health data, only after the owner types the owner code in Tidewheel's own window</text>
+  <text class="t-lbl mid" x="484" y="477">quote</text>
+  <text class="t-lbl mid" x="484" y="627">quote</text>
+  <text class="t-lbl mid" x="1065" y="427">repair dossier request with a</text>
+  <text class="t-lbl mid" x="1065" y="451">15-minute operator token</text>
+  <text class="t-lbl mid" x="1065" y="475">(private header, never shown to a model)</text>
+  <text class="t-note mid" x="1065" y="525">for signed-in workshop staff</text>
+  <text class="t-refused mid" x="1065" y="601">same request refused</text>
+  <text class="t-refused mid" x="1065" y="625">(registry credential revoked)</text>
+  <text class="t-lbl mid" x="823" y="832">signed list, checked in the browser</text>
+  <text class="t-lbl" x="1356" y="751">checks the operator</text>
+
+  <!-- Footer -->
+  <line x1="32" y1="932" x2="1568" y2="932" stroke="#d5d9de" stroke-width="1.5"/>
+  <text class="t-foot" x="32" y="966">Five independent sites, each on its own origin. Fictional brands; the regulation's tiers are real (Regulation (EU) 2023/1542, Annex XIII).</text>
+</svg>

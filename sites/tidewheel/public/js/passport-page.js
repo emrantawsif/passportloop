@@ -1,15 +1,43 @@
 // Tidewheel's passport page: look up a battery passport, read its public part, and let the
-// owner unlock their battery's health with the code from their purchase card. The site
-// actions call the same methods as the page's own forms (App.page).
+// owner unlock their battery's health with the owner code from the card that came with the
+// battery. The site actions call the same methods as the page's own forms (App.page).
 import { PassportStore } from "./passport-store.js";
-import { PassportPolicy } from "../vendor/access-gate/index.js";
 import { SITE_CONFIG } from "../site-config.js";
 import { DEMO_OWNER_CODES } from "./demo-codes.js";
+import { NetworkBar } from "../vendor/site-chrome/network-bar.js";
 
 /**
  * The page object: its state, its operations and its rendering.
  */
 export class PassportPage {
+  /**
+   * Each Article 14(2) purpose in plain words, for the line under the unlocked health data.
+   */
+  static PURPOSE_TEXT = {
+    residual_value_assessment: "checking what the battery is still worth and how long it will last",
+    reuse_repurposing_remanufacturing: "preparing the battery for re-use, repurposing or remanufacturing",
+    energy_market: "offering the battery to an aggregator that pools batteries to trade electricity",
+  };
+
+  /**
+   * The badge at the top of each locked part's card, by the tier the part belongs to.
+   */
+  static TIER_BADGES = {
+    legitimate_interest_model: { text: "Registered operators", className: "tier-operators" },
+    individual: { text: "Owner", className: "tier-owner" },
+    authority: { text: "Authorities only", className: "tier-authority" },
+  };
+
+  /**
+   * The word shown next to a health meter for each of its bands. The low and high
+   * attributes of the meters in index.html set where the bands start.
+   */
+  static HEALTH_BANDS = {
+    good: { text: "Good", className: "band-good" },
+    worn: { text: "Worn but usable", className: "band-worn" },
+    weak: { text: "Weak", className: "band-weak" },
+  };
+
   /**
    * Start with no passport selected.
    */
@@ -29,6 +57,7 @@ export class PassportPage {
     document.getElementById("registry-link").href = `${SITE_CONFIG.origins.registry}/`;
     this.fillPassportChoices();
     document.getElementById("lookup-form").addEventListener("submit", this.onLookup.bind(this));
+    document.getElementById("lookup-hint").addEventListener("click", this.onDemoLink.bind(this));
     document.getElementById("owner-form").addEventListener("submit", this.onUnlock.bind(this));
     document.getElementById("owner-demo-fill").addEventListener("click", () => {
       const ownerInput = document.getElementById("owner-code");
@@ -37,15 +66,6 @@ export class PassportPage {
     });
     const requestedId = new URL(document.URL).searchParams.get("id");
     await this.showPassport(requestedId || PassportStore.passportIds()[0]);
-  }
-
-  /**
-   * The passport ids, for the actions' schemas.
-   *
-   * :return: The ids.
-   */
-  passportIds() {
-    return PassportStore.passportIds();
   }
 
   /**
@@ -58,7 +78,7 @@ export class PassportPage {
     const now = new Date();
     const selected = this.publicRelease?.ok ? this.publicRelease : null;
     return {
-      today: `${now.toISOString().slice(0, 10)} (${now.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" })})`,
+      today: `${now.toISOString().slice(0, 10)} (${now.toLocaleDateString("en-GB", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short", year: "numeric" })})`,
       passports: PassportStore.passportList(),
       selected_passport_id: this.selectedId,
       selected_public_passport: selected ? { fields: selected.fields, facts: selected.facts } : null,
@@ -66,8 +86,8 @@ export class PassportPage {
       unlocked_health_on_this_page: this.unlockedHealth[this.selectedId] || null,
       page_facts: {
         registry: document.getElementById("registry-link")?.href || null,
-        contact: "passport@tidewheel.example (fictional)",
-        owner_unlock: "Owners unlock health data in the 'Your battery's health' form on this page, with the code from their purchase card. The assistant never asks for that code.",
+        contact: "passport@tidewheel.example",
+        owner_unlock: "Owners type the owner code from the card that came with the battery into the 'Your battery's health' form on this page. The assistant never asks for that code.",
       },
     };
   }
@@ -82,9 +102,15 @@ export class PassportPage {
     const released = await PassportStore.publicPassport(passportId, new URL(document.URL).origin);
     if (!released.ok) {
       this.showLookupMessage(released.reason);
+      if (!this.selectedId) {
+        document.getElementById("passport-id").value = String(passportId || "").trim();
+      }
       return { ok: false, reason: released.reason, field: "passport_id" };
     }
     this.showLookupMessage("");
+    if (this.selectedId !== released.fields.passport_id) {
+      document.getElementById("owner-code").value = "";
+    }
     this.selectedId = released.fields.passport_id;
     this.publicRelease = released;
     document.getElementById("passport-id").value = this.selectedId;
@@ -96,19 +122,20 @@ export class PassportPage {
    * Ask Tidewheel's passport service for this battery's health, for this page, with the
    * owner's code. Only the page's own form calls it: the code never goes to an assistant.
    *
-   * :param ownerCode: The code from the purchase card.
+   * :param ownerCode: The owner code from the card that came with the battery.
    * :param purpose: One of the purposes Article 14(2) names.
    * :return: A promise of the service's answer.
    */
   async unlockHealth(ownerCode, purpose) {
+    const passportId = this.selectedId;
     const response = await fetch(new URL("/api/health", document.URL).href, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ passport_id: this.selectedId, owner_code: ownerCode, recipient_origin: new URL(document.URL).origin, purpose: purpose }),
+      body: JSON.stringify({ passport_id: passportId, owner_code: ownerCode, recipient_origin: new URL(document.URL).origin, purpose: purpose }),
     });
     const answer = await response.json();
     if (answer.ok) {
-      this.unlockedHealth[this.selectedId] = { fields: answer.fields, facts: answer.facts, signature: answer.signature };
+      this.unlockedHealth[passportId] = { fields: answer.fields, facts: answer.facts, signature: answer.signature };
     }
     return answer;
   }
@@ -127,31 +154,69 @@ export class PassportPage {
   }
 
   /**
+   * Open a demo passport from the links under the lookup field without reloading the page,
+   * so the chat stays. A click with a modifier key keeps the link's normal behaviour.
+   *
+   * :param event: The click event.
+   */
+  async onDemoLink(event) {
+    const link = event.target.closest("a[data-passport-id]");
+    if (!link || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+      return;
+    }
+    event.preventDefault();
+    const result = await this.showPassport(link.dataset.passportId);
+    if (result.ok) {
+      document.getElementById("passport-title").focus();
+    }
+  }
+
+  /**
    * Handle the owner's unlock form.
    *
    * :param event: The submit event.
    */
   async onUnlock(event) {
     event.preventDefault();
+    const passportId = this.selectedId;
     const codeInput = document.getElementById("owner-code");
     const message = document.getElementById("owner-message");
-    message.textContent = "Checking with Tidewheel's passport service…";
-    try {
-      const answer = await this.unlockHealth(codeInput.value, document.getElementById("owner-purpose").value);
-      if (!answer.ok) {
-        message.textContent = answer.reason;
-        codeInput.setAttribute("aria-invalid", answer.field === "owner_code" ? "true" : "false");
-        codeInput.focus();
-        return;
+    const button = event.target.querySelector("button[type=submit]");
+    let answer;
+    if (codeInput.value.trim()) {
+      button.disabled = true;
+      message.classList.remove("form-error");
+      message.textContent = "Checking with Tidewheel's passport service…";
+      try {
+        answer = await this.unlockHealth(codeInput.value, document.getElementById("owner-purpose").value);
+      } catch (error) {
+        console.error("Owner unlock failed", error);
+        answer = { ok: false, reason: "Tidewheel's passport service did not answer. Try again in a minute." };
+      } finally {
+        button.disabled = false;
       }
-      codeInput.value = "";
-      codeInput.setAttribute("aria-invalid", "false");
-      message.textContent = "Unlocked on this page only. Nothing was shared with any other site.";
-      this.renderHealth();
-      document.getElementById("health-title").focus();
-    } catch (error) {
-      message.textContent = `The passport service could not be reached: ${error.message}`;
+    } else {
+      answer = { ok: false, field: "owner_code", reason: "Type the owner code first." };
     }
+    if (passportId !== this.selectedId) {
+      // Another passport was opened while the service answered, so its form stays as it is.
+      message.textContent = answer.ok
+        ? `Health data for ${passportId} is unlocked. Open that passport to see it.`
+        : `Health data for ${passportId} was not unlocked. Open that passport to try again.`;
+      return;
+    }
+    if (!answer.ok) {
+      message.classList.add("form-error");
+      message.textContent = answer.reason;
+      codeInput.setAttribute("aria-invalid", answer.field === "owner_code" ? "true" : "false");
+      codeInput.focus();
+      return;
+    }
+    codeInput.value = "";
+    codeInput.setAttribute("aria-invalid", "false");
+    message.textContent = `Health data for ${passportId} is shown below.`;
+    this.renderHealth();
+    document.getElementById("health-title").focus();
   }
 
   /**
@@ -220,10 +285,13 @@ export class PassportPage {
       ["EU declaration of conformity", fields.eu_declaration_of_conformity],
     ]);
     const facts = this.publicRelease.facts;
-    document.getElementById("public-facts").textContent = `Public part (${facts.legal_basis}). Data as of ${facts.as_of}. SHA-256 ${facts.sha256.slice(0, 16)}… · receipt ${facts.receipt_id}`;
+    document.getElementById("public-facts").textContent = `Public part under ${facts.legal_basis}. Data as of ${facts.as_of} · SHA-256 ${facts.sha256.slice(0, 16)}…`;
     this.renderRestricted();
     document.getElementById("owner-battery").textContent = fields.passport_id;
-    document.getElementById("owner-message").textContent = "";
+    const ownerMessage = document.getElementById("owner-message");
+    ownerMessage.textContent = "";
+    ownerMessage.classList.remove("form-error");
+    document.getElementById("owner-code").setAttribute("aria-invalid", "false");
     this.renderHealth();
   }
 
@@ -246,23 +314,39 @@ export class PassportPage {
   }
 
   /**
-   * Render one locked card per restricted part.
+   * Render one locked card per restricted part, with a padlock and a badge that names who
+   * may open it.
    */
   renderRestricted() {
     document.getElementById("restricted-cards").replaceChildren(...PassportStore.restrictedParts().map((part) => {
+      const badgeStyle = PassportPage.TIER_BADGES[part.tier];
       const card = document.createElement("article");
-      card.className = "locked-card";
+      card.className = badgeStyle ? `locked-card ${badgeStyle.className}` : "locked-card";
+      if (badgeStyle) {
+        const badgeRow = document.createElement("p");
+        badgeRow.className = "locked-card-tier";
+        const badge = document.createElement("span");
+        badge.className = `tier-badge ${badgeStyle.className}`;
+        badge.append(PassportPage.lockIcon(), badgeStyle.text);
+        badgeRow.append(badge);
+        card.append(badgeRow);
+      }
       const title = document.createElement("h4");
       title.textContent = part.part;
+      card.append(title);
+      if (part.contents) {
+        const contents = document.createElement("p");
+        contents.textContent = part.contents;
+        card.append(contents);
+      }
       const who = document.createElement("p");
-      who.innerHTML = "";
       who.append(PassportPage.strong("Who: "), part.who);
       const how = document.createElement("p");
       how.append(PassportPage.strong("How: "), part.how);
       const basis = document.createElement("p");
       basis.className = "basis";
       basis.textContent = part.legal_basis;
-      card.append(title, who, how, basis);
+      card.append(who, how, basis);
       return card;
     }));
   }
@@ -280,10 +364,10 @@ export class PassportPage {
     panel.hidden = false;
     const fields = health.fields;
     const soh = fields.state_of_health;
-    document.getElementById("soh-value").textContent = `${soh.soh_pct} %`;
-    document.getElementById("soh-meter").value = soh.soh_pct;
+    PassportPage.showHealthMeter("soh", soh.soh_pct);
+    PassportPage.showHealthMeter("weakest", soh.weakest_group_capacity_pct);
     const events = fields.usage.negative_events.length
-      ? fields.usage.negative_events.map((item) => `${item.date}: ${item.type} (${item.note})`).join(" · ")
+      ? fields.usage.negative_events.map((item) => `${item.date}: ${item.type}. ${item.note}`).join(" · ")
       : "none recorded";
     this.renderFacts("health-facts", [
       ["Remaining capacity", `${soh.remaining_capacity_ah} Ah of ${fields.performance_and_durability.at_placing_on_market.rated_capacity_ah} Ah`],
@@ -292,10 +376,65 @@ export class PassportPage {
       ["Charge cycles", String(fields.usage.charge_discharge_cycles)],
       ["Status", fields.status],
       ["Negative events", events],
-      ["Measured", `${soh.measured_at.replace("T", " ").replace("Z", " UTC")} (${soh.method})`],
+      ["Measured", `${soh.measured_at.slice(0, 16).replace("T", " ")} UTC`],
+      ["Method", soh.method],
     ]);
     const facts = health.facts;
-    document.getElementById("health-facts-line").textContent = `${facts.legal_basis}. Released to ${facts.released_to} for ${facts.purpose.replaceAll("_", " ")}. Receipt ${facts.receipt_id}; SHA-256 ${facts.sha256.slice(0, 16)}…; signed by ${health.signature.kid}.`;
+    document.getElementById("health-facts-line").textContent = `Released to ${facts.released_to} for ${PassportPage.PURPOSE_TEXT[facts.purpose] || facts.purpose.replaceAll("_", " ")}, under ${facts.legal_basis}. Receipt ${facts.receipt_id} · SHA-256 ${facts.sha256.slice(0, 16)}… · signed with key ${health.signature.kid}`;
+  }
+
+  /**
+   * Show a percentage on one of the two health meters, with the word for its band, so the
+   * band does not depend on the meter's colour alone.
+   *
+   * :param idPrefix: "soh" or "weakest". The meter is <prefix>-meter, its number
+   *     <prefix>-value and its word <prefix>-band.
+   * :param percent: The value, from 0 to 100.
+   */
+  static showHealthMeter(idPrefix, percent) {
+    const meter = document.getElementById(`${idPrefix}-meter`);
+    let band = PassportPage.HEALTH_BANDS.weak;
+    if (percent >= meter.high) {
+      band = PassportPage.HEALTH_BANDS.good;
+    } else if (percent >= meter.low) {
+      band = PassportPage.HEALTH_BANDS.worn;
+    }
+    meter.value = percent;
+    meter.setAttribute("aria-valuetext", `${percent} %, ${band.text.toLowerCase()}`);
+    document.getElementById(`${idPrefix}-value`).textContent = `${percent} %`;
+    const bandLabel = document.getElementById(`${idPrefix}-band`);
+    bandLabel.textContent = band.text;
+    bandLabel.className = `soh-band ${band.className}`;
+  }
+
+  /**
+   * Make the small padlock for a tier badge. Screen readers skip it, since the badge's
+   * text says who may open the part.
+   *
+   * :return: The svg element.
+   */
+  static lockIcon() {
+    const icon = PassportPage.svgElement("svg", { class: "lock-icon", viewBox: "0 0 16 16", "aria-hidden": "true" });
+    icon.append(
+      PassportPage.svgElement("path", { d: "M5 7.5V5.2a3 3 0 0 1 6 0v2.3", fill: "none", stroke: "currentColor", "stroke-width": "1.8" }),
+      PassportPage.svgElement("rect", { x: "3", y: "7", width: "10", height: "7.5", rx: "1.6", fill: "currentColor" }),
+    );
+    return icon;
+  }
+
+  /**
+   * Make an SVG element with attributes.
+   *
+   * :param tagName: The SVG tag name.
+   * :param attributes: The attribute names and values.
+   * :return: The element.
+   */
+  static svgElement(tagName, attributes) {
+    const element = document.createElementNS("http://www.w3.org/2000/svg", tagName);
+    for (const [name, value] of Object.entries(attributes)) {
+      element.setAttribute(name, value);
+    }
+    return element;
   }
 
   /**
@@ -339,15 +478,16 @@ export class App {
   }
 }
 
-export { PassportPolicy };
-
 if (typeof document !== "undefined" && document.getElementById("lookup-form")) {
+  // The links to the other demo sites come first, so they work even if the passport data
+  // does not load.
+  NetworkBar.mount(document.getElementById("network-bar"), SITE_CONFIG);
   App.start().catch((error) => {
     console.error("The passport page could not start", error);
     const message = document.getElementById("lookup-message");
     if (message) {
       message.hidden = false;
-      message.textContent = `The passport data could not be loaded: ${error.message}`;
+      message.textContent = "The passport data could not be loaded. Reload the page to try again.";
     }
   });
 }

@@ -66,7 +66,7 @@ test("a shop signs tokens only for its own page and only with the right PIN", as
     body: JSON.stringify({ pin: pin }),
   }), env);
 
-  ShopService.failedAttempts = 0;
+  ShopService.failedAttempts.clear();
   const good = await (await signIn("4821", serverConfig.origin)).json();
   assert.equal(good.ok, true);
   assert.equal(good.audience, serverConfig.origins.tidewheel);
@@ -77,4 +77,53 @@ test("a shop signs tokens only for its own page and only with the right PIN", as
 
   assert.equal((await signIn("0000", serverConfig.origin)).status, 403);
   assert.equal((await signIn("4821", serverConfig.origins.cellbarrow)).status, 403);
+});
+
+test("one address's wrong PINs do not lock staff sign-in for another address", async () => {
+  const { handleRequest, ShopService } = await shopModule("quayside", "server/handler.js");
+  const serverConfig = JSON.parse(readFileSync(join(REPO_ROOT, "sites", "quayside", "server", "generated", "server-config.json"), "utf8"));
+  const env = { SIGNING_KEY_JWK: readFileSync(join(SECRETS, "quayside.private.jwk.json"), "utf8") };
+  const signIn = (pin, address) => handleRequest(new Request(`${serverConfig.origin}/api/staff/sign-in`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Origin: serverConfig.origin, "CF-Connecting-IP": address },
+    body: JSON.stringify({ pin: pin }),
+  }), env);
+
+  ShopService.failedAttempts.clear();
+  for (let attempt = 0; attempt < ShopService.PIN_ATTEMPTS; attempt += 1) {
+    assert.equal((await signIn("0000", "203.0.113.7")).status, 403);
+  }
+  assert.equal((await signIn("4821", "203.0.113.7")).status, 429);
+  assert.equal((await signIn("4821", "198.51.100.9")).status, 200);
+});
+
+test("the staff sign-in path answers other methods with 405 and an Allow header", async () => {
+  const { handleRequest } = await shopModule("quayside", "server/handler.js");
+  const serverConfig = JSON.parse(readFileSync(join(REPO_ROOT, "sites", "quayside", "server", "generated", "server-config.json"), "utf8"));
+  const wrongMethod = await handleRequest(new Request(`${serverConfig.origin}/api/staff/sign-in`), {});
+  assert.equal(wrongMethod.status, 405);
+  assert.equal(wrongMethod.headers.get("Allow"), "POST");
+  assert.equal((await handleRequest(new Request(`${serverConfig.origin}/api/no-such-path`), {})).status, 404);
+});
+
+test("a token from Quayside's own sign-in opens the repair dossier at Tidewheel", async () => {
+  const { handleRequest: shopRequest, ShopService } = await shopModule("quayside", "server/handler.js");
+  const { handleRequest: tidewheelRequest } = await import(pathToFileURL(join(REPO_ROOT, "sites", "tidewheel", "server", "handler.js")).href);
+  const shopConfig = JSON.parse(readFileSync(join(REPO_ROOT, "sites", "quayside", "server", "generated", "server-config.json"), "utf8"));
+  const trustListText = readFileSync(join(REPO_ROOT, "sites", "registry", "public", "trust-list.json"), "utf8");
+  globalThis.fetch = async () => new Response(trustListText, { status: 200, headers: { "Content-Type": "application/json" } });
+  ShopService.failedAttempts.clear();
+  const signedIn = await (await shopRequest(new Request(`${shopConfig.origin}/api/staff/sign-in`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Origin: shopConfig.origin },
+    body: JSON.stringify({ pin: "4821" }),
+  }), { SIGNING_KEY_JWK: readFileSync(join(SECRETS, "quayside.private.jwk.json"), "utf8") })).json();
+  const answer = await (await tidewheelRequest(new Request(`${shopConfig.origins.tidewheel}/mcp`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Origin: shopConfig.origin, Authorization: `Bearer ${signedIn.token}` },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "get_repair_dossier", arguments: { passport_id: "TW-LMT-000123", purpose: "repair" } } }),
+  }), { SIGNING_KEY_JWK: readFileSync(join(SECRETS, "tidewheel.private.jwk.json"), "utf8") })).json();
+  const outcome = JSON.parse(answer.result.content[0].text);
+  assert.equal(outcome.ok, true, outcome.reason);
+  assert.equal(outcome.facts.released_to, shopConfig.origin);
 });

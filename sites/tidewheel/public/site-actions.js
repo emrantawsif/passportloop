@@ -34,7 +34,7 @@ class SiteActions {
   static readStateAction() {
     return {
       name: "get_passport_state",
-      description: "Read this page: the list of Tidewheel battery passports, the passport shown now with its public fields and data facts, the locked parts and how each can be opened, and the battery's health only if its owner unlocked it in this page's own form. Changes nothing. Call it before answering about the passport on screen, and again in each turn that needs it: the visitor can also use the page.",
+      description: "Read this page: the list of Tidewheel battery passports, the passport shown now with its public fields and data facts, the locked parts and how each can be opened, the battery's health only if its owner unlocked it in this page's own form, and the page facts (the registry's link, the contact address and how owners unlock health). Changes nothing. Call it before answering about the passport on screen or giving the page's links, and again in each turn that needs it: the visitor can also use the page.",
       effect: "read",
       inputSchema: { type: "object", properties: {}, additionalProperties: false },
       execute: SiteActions.readState,
@@ -122,7 +122,7 @@ class SiteActions {
   static accessRulesAction() {
     return {
       name: "get_access_rules",
-      description: "Read who may see which part of an EU battery passport and why: the four tiers with their legal basis in Regulation (EU) 2023/1542, the purposes the regulation names, the registry roles each purpose needs, and where the registry's signed trust list is. Changes nothing. Call it for questions about access, legitimate interest, privacy or the law.",
+      description: "Read who may see which part of an EU battery passport and why: the four tiers with their legal basis in Regulation (EU) 2023/1542, what each locked part holds and who may open it, the purposes the regulation names, the registry roles each purpose needs, and where the registry's signed trust list is. Changes nothing. Only annex_guide calls it, to answer the passport assistant's questions about access, legitimate interest, privacy or the law.",
       effect: "read",
       inputSchema: { type: "object", properties: {}, additionalProperties: false },
       execute: SiteActions.accessRules,

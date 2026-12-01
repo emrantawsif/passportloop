@@ -22,6 +22,11 @@ export class WorkshopSession {
   static expiresAt = null;
 
   /**
+   * The timer that signs out when the token expires.
+   */
+  static expiryTimer = null;
+
+  /**
    * Functions to call when the session changes.
    */
   static listeners = new Set();
@@ -33,15 +38,24 @@ export class WorkshopSession {
    * :return: A promise of {ok, expires_at} or {ok: false, reason, field}.
    */
   static async signIn(pin) {
-    const response = await fetch(new URL("/api/staff/sign-in", document.URL).href, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ pin: pin }),
-    });
-    const answer = await response.json();
+    let answer;
+    try {
+      const response = await fetch(new URL("/api/staff/sign-in", document.URL).href, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pin: pin }),
+      });
+      answer = await response.json();
+    } catch (error) {
+      console.error("Staff sign-in failed", error);
+      return { ok: false, reason: "The shop's server could not be reached. Try again." };
+    }
     if (answer.ok) {
       WorkshopSession.token = answer.token;
       WorkshopSession.expiresAt = new Date(answer.expires_at);
+      // Sign out when the token expires, so the page and the assistant agree.
+      clearTimeout(WorkshopSession.expiryTimer);
+      WorkshopSession.expiryTimer = setTimeout(WorkshopSession.signOut, WorkshopSession.expiresAt.getTime() - Date.now());
       WorkshopSession.notify();
     }
     return answer.ok ? { ok: true, expires_at: answer.expires_at } : answer;
@@ -51,6 +65,7 @@ export class WorkshopSession {
    * Forget the token.
    */
   static signOut() {
+    clearTimeout(WorkshopSession.expiryTimer);
     WorkshopSession.token = null;
     WorkshopSession.expiresAt = null;
     WorkshopSession.notify();
@@ -117,7 +132,8 @@ export class WorkshopSession {
         list_valid_until: verification.list.valid_until,
       };
     } catch (error) {
-      return { listed: false, reason: `The registry could not be reached: ${error.message}` };
+      console.error("Registry check failed", error);
+      return { listed: false, reason: "The registry could not be reached." };
     }
   }
 

@@ -1,7 +1,7 @@
 // Mounts the Repair Café advisor in the page. Adapted from the agentify-website skill's
 // site.js template (Apache 2.0). Its one irreversible action, record_decision, gets this
 // page's own dialog with the readable details of the owner's choice.
-import { App } from "./js/cafe-page.js";
+import { App, CafePage } from "./js/cafe-page.js";
 /**
  * Boots the browser runtime in the page's assistant section.
  *
@@ -11,19 +11,18 @@ import { App } from "./js/cafe-page.js";
  */
 export class AssistantMount {
   /**
-   * The first chat message once the visitor has a key: what the assistant can do here.
+   * The first chat message once the visitor has a key: what the advisor needs to start.
    */
-  static GREETING = "Hi! Tell me your battery's passport id (under the QR code) and what bothers you. I'll read its passport, ask you to share its health in the maker's window, get quotes from registered repairers and lay out your options. You decide.";
+  static GREETING = "Hello. Tell me your battery's passport ID, printed under its QR code, and what is wrong with it. To try the demo, use a battery from the Demo kit on this page.";
 
   /**
-   * The confirmation dialog's words for each irreversible action. Name each button after
-   * what it does, so that "Cancel" never has two meanings. With no irreversible action,
-   * leave this empty.
+   * The confirmation dialog's words for this page's irreversible action. Each button is
+   * named after what it does, so that "Cancel" never has two meanings.
    */
   static DIALOGS = {
     record_decision: {
       title: "Record this decision?",
-      sentence: "Your choice goes into the decision log in this browser, with a receipt that anyone can check later.",
+      sentence: "Your choice is saved with a receipt in this browser's decision log.",
       confirm: "Record my choice",
       decline: "Not yet",
     },
@@ -44,25 +43,25 @@ export class AssistantMount {
         originUrl: siteBase,
         sandboxWorkerUrl: new URL("runtime/sandbox-worker.js", siteBase).href,
       });
-      AssistantMount.engine = booted.engine;
       AssistantMount.defaultReview = booted.engine.onActionConfirm;
       booted.engine.onActionConfirm = AssistantMount.review;
       AssistantMount.defaultConsent = booted.engine.onConsent;
       booted.engine.onConsent = AssistantMount.consent;
+      AssistantMount.watchWindowCards();
       // Without a key the chat cannot answer yet. This is the same test as the
       // runtime's "API key required" badge in runtime/ui.js.
-      const needsKey = !booted.engine.mockLLM
+      const needsKey = !booted.engine.mockLLM && !booted.engine.publisherFundedLLM
         && (!booted.engine.byokKey || booted.engine.byokKey === "demo");
       status.textContent = needsKey
-        ? "Assistant needs your AI provider key. Add it in AI model settings below."
-        : "Assistant connected to this page.";
+        ? "The advisor needs an AI provider key. Add one in AI model settings below the chat."
+        : "The advisor is ready.";
       if (!needsKey) {
         AssistantMount.greet();
       }
       return booted.engine;
     } catch (error) {
       // The page must keep working without the assistant.
-      status.textContent = "The assistant could not load. You can still use the page directly.";
+      status.textContent = "The advisor could not load. Reload the page to try again.";
       console.error("Assistant startup failed", error);
       return null;
     }
@@ -99,7 +98,7 @@ export class AssistantMount {
     if (items.length > 1) {
       for (const item of items) {
         if (item.origin === pageOrigin && Object.hasOwn(AssistantMount.DIALOGS, item.action)) {
-          throw new Error(`Nothing ran. "${AssistantMount.DIALOGS[item.action].confirm}" needs its own confirmation, so ask the assistant to do that on its own.`);
+          throw new Error(`Nothing ran. "${AssistantMount.DIALOGS[item.action].confirm}" needs its own confirmation, so ask the advisor to do that on its own.`);
         }
       }
     }
@@ -141,12 +140,53 @@ export class AssistantMount {
   }
 
   /**
-   * Name the newest consent card after its title, for screen readers. Move focus to that
-   * title when focus is in the chat or on the page body, not from the page's own form.
+   * Name the newest consent card and focus it, as focusCard() does.
    */
   static focusConsentCard() {
     const cards = document.querySelectorAll("#ns-msgs .ns-consent");
-    const card = cards[cards.length - 1];
+    AssistantMount.focusCard(cards[cards.length - 1]);
+  }
+
+  /**
+   * Watch the chat for the card the runtime shows before a partner's window opens, such
+   * as Tidewheel's window for sharing a battery's health. The runtime adds that card
+   * without onConsent, so name and focus it here. Opening the window or cancelling
+   * removes the card's buttons, so then put focus back in the chat.
+   */
+  static watchWindowCards() {
+    const messages = document.querySelector("#ns-msgs");
+    if (messages) {
+      new MutationObserver(AssistantMount.windowCardsChanged).observe(messages, { childList: true, subtree: true });
+    }
+  }
+
+  /**
+   * Focus each new window card, and put focus back in the chat once one is answered.
+   *
+   * :param records: The chat's mutation records.
+   */
+  static windowCardsChanged(records) {
+    for (const record of records) {
+      for (const node of record.addedNodes) {
+        if (!(node instanceof HTMLElement)) {
+          continue;
+        }
+        if (node.classList.contains("ns-action-window")) {
+          AssistantMount.focusCard(node);
+        } else if (node.classList.contains("ns-consent-done") && node.closest(".ns-action-window")) {
+          AssistantMount.keepFocusInChat();
+        }
+      }
+    }
+  }
+
+  /**
+   * Name a card in the chat after its title, for screen readers. Move focus to that title
+   * when focus is in the chat or on the page body, not from the page's own form.
+   *
+   * :param card: The card, or undefined when there is none.
+   */
+  static focusCard(card) {
     const title = card ? card.querySelector(".ns-consent-title") : null;
     if (!title) {
       return;
@@ -190,10 +230,9 @@ export class AssistantMount {
   }
 
   /**
-   * Give the readable details of one irreversible action, such as items, total, name,
-   * email and what undoing it would cost, from the page's own read-only operations, so
-   * no rule is copied here. When the operation's own check refuses the call, return
-   * {refusal: reason}, and review() opens no dialog.
+   * Give the readable details of record_decision from the page's own check, so no rule
+   * is copied here. When that check refuses the call, return {refusal: reason}, and
+   * review() opens no dialog.
    *
    * :param action: The action name.
    * :param args: The action's arguments.
@@ -205,12 +244,14 @@ export class AssistantMount {
       if (!check.ok) {
         return { refusal: check.reason };
       }
+      const warning = check.option.flags.join(" ");
       return {
         "Battery": args.passport_id,
         "Your choice": check.option.title,
-        "Cost": `€${check.option.cost_eur}`,
+        ...(warning ? { "Warning": warning } : {}),
+        "Cost": CafePage.euros(check.option.cost_eur),
         "Useful life": check.option.useful_years_estimate == null ? "n/a" : `${check.option.useful_years_estimate} years (estimate)`,
-        "Extra CO2": `${check.option.extra_co2_kg} kg`,
+        "Extra CO₂": `${check.option.extra_co2_kg} kg`,
         "Note": args.note || "none",
       };
     }
@@ -295,7 +336,7 @@ export class AssistantMount {
   }
 }
 
-// Boot only in a browser. Node tests import this file to check the dialog's words.
+// Boot only in a browser.
 if (typeof window !== "undefined") {
   await AssistantMount.start();
 }

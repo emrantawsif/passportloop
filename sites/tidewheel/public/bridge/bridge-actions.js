@@ -76,7 +76,7 @@ class BridgeActions {
   static accessRulesAction() {
     return {
       name: "get_access_rules",
-      description: "Read who may see which part of an EU battery passport and why: the four tiers with their legal basis in Regulation (EU) 2023/1542, the purposes the regulation names, the registry roles each purpose needs, and where the registry's signed trust list is. Changes nothing. Call it for questions about access, legitimate interest, privacy or the law.",
+      description: "Read who may see which part of an EU battery passport and why: the four tiers with their legal basis in Regulation (EU) 2023/1542, what each locked part holds and who may open it, the purposes the regulation names, the registry roles each purpose needs, and where the registry's signed trust list is. Changes nothing. Only annex_guide calls it, to answer the passport assistant's questions about access, legitimate interest, privacy or the law.",
       effect: "read",
       availability: "bridge",
       callerOrigins: BridgeActions.EVERY_SITE,

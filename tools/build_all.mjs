@@ -1,18 +1,27 @@
-// Build every site's generated files for one environment.
+// Build every site's generated files for one environment, in this order:
 //
-// - Signs the registry's trust list with the registry key.
-// - Splits the passport source data: the public tier goes into the maker's static site;
-//   the restricted tiers and the owner-code hashes go only into its server folder.
-// - Writes each site's site-config.json (who its peers are in this environment).
-// - Renders each site's agent templates and builds its network with the official
-//   agentify-website build script, when the site has them.
+// 1. Sign the registry's trust list with the registry key.
+// 2. Split the passport source data. The public tier goes into Tidewheel's static site.
+//    The restricted tiers and the owner-code hashes go only into its server folder.
+// 3. Render sites/_repairshop into sites/quayside and sites/cellbarrow, replacing both
+//    folders (settings in config/shops.json).
+// 4. Write each site's site-config files and, for sites with a server, server-config.json.
+//    Publish Tidewheel's public signing key in its .well-known folder.
+// 5. Copy the access-gate library and the site-chrome network bar into each site.
+// 6. Copy the agentify-website runtime into each site that has an agent, render its
+//    agent templates and build its network with the kit's build_network.mjs.
+// 7. Write each site's Cloudflare Pages _headers file.
+// 8. Write each site's 404.html.
+//
+// It needs the keys from tools/make_keys.mjs and the official starter kit, cloned to
+// ../_starter_kit/agentic-web.
 //
 // Usage: node tools/build_all.mjs [local|prod]
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { execFileSync } from "node:child_process";
-import { CanonicalJson, PassportCrypto } from "../packages/access-gate/src/index.js";
+import { spawnSync } from "node:child_process";
+import { CanonicalJson, PassportCrypto, PassportPolicy } from "../packages/access-gate/src/index.js";
 
 /**
  * Builds the generated files of all PassportLoop sites.
@@ -27,6 +36,15 @@ class SiteBuilder {
    * The official build script of the agentify-website skill, kept unchanged next to this repository.
    */
   static KIT_BUILD_SCRIPT = resolve(SiteBuilder.REPO_ROOT, "..", "_starter_kit", "agentic-web", "skills", "agentify-website", "scripts", "build_network.mjs");
+
+  /**
+   * The libraries copied into every site's public/vendor folder: the folder name there, and
+   * the source folder relative to the repository root.
+   */
+  static VENDOR_LIBRARIES = {
+    "access-gate": "packages/access-gate/src",
+    "site-chrome": "packages/site-chrome/src",
+  };
 
   /**
    * The registry's operators. Origins come from the environment's site config.
@@ -90,17 +108,43 @@ class SiteBuilder {
    * :return: A promise that resolves when all files are written.
    */
   static async run(environmentName) {
+    const missingInput = SiteBuilder.missingInput(environmentName);
+    if (missingInput) {
+      console.error(missingInput);
+      process.exitCode = 1;
+      return;
+    }
     const siteConfig = SiteBuilder.readJson(`config/sites.${environmentName}.json`);
     const publicKeys = SiteBuilder.readJson("config/keys.public.json");
     const now = new Date();
     await SiteBuilder.buildTrustList(siteConfig, publicKeys, now);
     await SiteBuilder.buildPassportData(siteConfig, now);
     await SiteBuilder.buildShops(siteConfig);
-    SiteBuilder.writeSiteConfigs(siteConfig, publicKeys);
-    SiteBuilder.copyVendorLibrary(siteConfig);
+    SiteBuilder.writeSiteConfigs(siteConfig, publicKeys, now);
+    SiteBuilder.copyVendorLibraries(siteConfig);
     SiteBuilder.buildNetworks(siteConfig);
     SiteBuilder.writeHeaders(siteConfig);
+    SiteBuilder.writeNotFoundPages(siteConfig);
     console.log(`built ${environmentName} at ${now.toISOString()}`);
+  }
+
+  /**
+   * Check what the build needs before it changes any file.
+   *
+   * :param environmentName: "local" or "prod".
+   * :return: What is missing and how to fix it, or null when nothing is missing.
+   */
+  static missingInput(environmentName) {
+    if (!existsSync(join(SiteBuilder.REPO_ROOT, "config", `sites.${environmentName}.json`))) {
+      return `There is no config/sites.${environmentName}.json. Usage: node tools/build_all.mjs [local|prod]`;
+    }
+    if (!existsSync(join(SiteBuilder.REPO_ROOT, "config", "keys.public.json"))) {
+      return "The demo keys are missing. Run node tools/make_keys.mjs first.";
+    }
+    if (!existsSync(SiteBuilder.KIT_BUILD_SCRIPT)) {
+      return `The agentify-website build script is missing: ${SiteBuilder.KIT_BUILD_SCRIPT}\nClone https://github.com/cognizant-ai-labs/agentic-web (tested at commit 90d561d) into ${resolve(SiteBuilder.REPO_ROOT, "..", "_starter_kit", "agentic-web")}.`;
+    }
+    return null;
   }
 
   /**
@@ -114,7 +158,7 @@ class SiteBuilder {
   static async buildTrustList(siteConfig, publicKeys, now) {
     const validityDays = siteConfig.trust_list_validity_days || 30;
     const payload = {
-      issuer: "Marrow Point Battery Registry (fictional demo registry)",
+      issuer: siteConfig.sites.registry.name,
       purpose: "Operators with a legitimate interest in battery passport data under Regulation (EU) 2023/1542, Article 77(2). Stand-in for the persons the Commission's implementing act under Article 77(9) will specify.",
       version: Math.floor(now.getTime() / 1000),
       issued_at: now.toISOString(),
@@ -180,7 +224,7 @@ class SiteBuilder {
         model: battery.model,
         individual: battery.individual,
         owner_code_salt: ownerCodeSalt,
-        owner_code_sha256: await PassportCrypto.sha256Hex(`${ownerCodeSalt}:${SiteBuilder.normaliseOwnerCode(battery.owner_code)}`),
+        owner_code_sha256: await PassportCrypto.sha256Hex(`${ownerCodeSalt}:${PassportPolicy.normaliseOwnerCode(battery.owner_code)}`),
       };
     }
     SiteBuilder.writeJson("sites/tidewheel/public/data/passports-public.json", {
@@ -216,13 +260,14 @@ class SiteBuilder {
       if (shopKey.startsWith("_") || !siteConfig.sites[shopKey]) {
         continue;
       }
+      if (siteConfig.sites[shopKey].folder !== `sites/${shopKey}`) {
+        throw new Error(`The folder of ${shopKey} must be sites/${shopKey}, because the build deletes and re-renders it.`);
+      }
       const shopFolder = join(SiteBuilder.REPO_ROOT, siteConfig.sites[shopKey].folder);
       rmSync(shopFolder, { recursive: true, force: true });
       cpSync(templateFolder, shopFolder, { recursive: true });
       SiteBuilder.renderShopPlaceholders(shopFolder, shop);
-      const networkTemplate = join(shopFolder, "agent", "network.hocon.template");
-      writeFileSync(join(shopFolder, "agent", `${shop.network}.hocon.template`), readFileSync(networkTemplate, "utf8"), "utf8");
-      rmSync(networkTemplate);
+      renameSync(join(shopFolder, "agent", "network.hocon.template"), join(shopFolder, "agent", `${shop.network}.hocon.template`));
       const publicShop = {
         key: shopKey,
         name: shop.name,
@@ -275,33 +320,31 @@ class SiteBuilder {
   }
 
   /**
-   * Normalise an owner code the way people type it: upper case, no spaces.
-   *
-   * :param ownerCode: The code as typed.
-   * :return: The normalised code.
-   */
-  static normaliseOwnerCode(ownerCode) {
-    return String(ownerCode).toUpperCase().replace(/\s+/g, "");
-  }
-
-  /**
    * Write each site's public site-config.json and, for sites with a server, its server config.
+   * Also publish Tidewheel's public key at .well-known/passport-signing-key.json on its site.
    *
    * :param siteConfig: The environment's site config.
    * :param publicKeys: The public keys from config/keys.public.json.
+   * :param now: The build time. Every site's config carries it as built_at, so
+   *     tools/live_check.mjs can tell builds apart.
    */
-  static writeSiteConfigs(siteConfig, publicKeys) {
+  static writeSiteConfigs(siteConfig, publicKeys, now) {
     const origins = {};
     for (const [siteKey, site] of Object.entries(siteConfig.sites)) {
       origins[siteKey] = site.origin;
     }
     const shared = {
       environment: siteConfig.environment,
+      built_at: now.toISOString(),
       origins: origins,
       registry_trust_list_url: `${origins.registry}/trust-list.json`,
       registry_public_jwk: publicKeys.registry,
       tidewheel_mcp_url: `${origins.tidewheel}/mcp`,
+      tidewheel_public_jwk: publicKeys.tidewheel,
     };
+    // Tidewheel's public key, for checking the signature on the repair dossiers and health
+    // reports it releases. writeHeaders sends CORS * for /.well-known/ files.
+    SiteBuilder.writeJson(`${siteConfig.sites.tidewheel.folder}/public/.well-known/passport-signing-key.json`, publicKeys.tidewheel);
     for (const [siteKey, site] of Object.entries(siteConfig.sites)) {
       const publicConfig = { ...shared, self: siteKey, name: site.name, origin: site.origin };
       SiteBuilder.writeJson(`${site.folder}/public/site-config.json`, publicConfig);
@@ -313,6 +356,7 @@ class SiteBuilder {
       if (existsSync(join(SiteBuilder.REPO_ROOT, site.folder, "server"))) {
         SiteBuilder.writeJson(`${site.folder}/server/generated/server-config.json`, {
           ...shared,
+          registry_trust_list_url: SiteBuilder.serverUrl(siteConfig.sites.registry, "/trust-list.json"),
           self: siteKey,
           origin: site.origin,
           signing_key_id: publicKeys[siteKey]?.kid || null,
@@ -322,18 +366,41 @@ class SiteBuilder {
   }
 
   /**
-   * Copy the access-gate library into every site, so pages, bridges and servers import
-   * the same code from inside their own site folder.
+   * The URL a site's server uses to reach another site. Browsers resolve *.localhost
+   * names to this machine, but Node may not on every system, so a local build points the
+   * server at that site's listen address instead.
+   *
+   * :param site: The site, from the environment's site config.
+   * :param path: The path on that site, such as "/trust-list.json".
+   * :return: The URL.
+   */
+  static serverUrl(site, path) {
+    const url = new URL(path, site.origin);
+    if (url.hostname.endsWith(".localhost")) {
+      url.hostname = site.host.includes(":") ? `[${site.host}]` : site.host;
+    }
+    return url.href;
+  }
+
+  /**
+   * Copy the VENDOR_LIBRARIES into every site, so pages, bridges and servers import the
+   * same code from inside their own site folder: access-gate, which applies the passport's
+   * access rules, and site-chrome, the bar of links to the five sites at the top of each
+   * page. Each library's folder is emptied first, so a file removed from the source does
+   * not stay behind.
    *
    * :param siteConfig: The environment's site config.
    */
-  static copyVendorLibrary(siteConfig) {
-    const librarySource = join(SiteBuilder.REPO_ROOT, "packages", "access-gate", "src");
-    for (const site of Object.values(siteConfig.sites)) {
-      const vendorFolder = join(SiteBuilder.REPO_ROOT, site.folder, "public", "vendor", "access-gate");
-      mkdirSync(vendorFolder, { recursive: true });
-      for (const fileName of readdirSync(librarySource).filter((name) => name.endsWith(".js"))) {
-        writeFileSync(join(vendorFolder, fileName), readFileSync(join(librarySource, fileName)));
+  static copyVendorLibraries(siteConfig) {
+    for (const [libraryName, sourceFolder] of Object.entries(SiteBuilder.VENDOR_LIBRARIES)) {
+      const librarySource = join(SiteBuilder.REPO_ROOT, sourceFolder);
+      for (const site of Object.values(siteConfig.sites)) {
+        const vendorFolder = join(SiteBuilder.REPO_ROOT, site.folder, "public", "vendor", libraryName);
+        rmSync(vendorFolder, { recursive: true, force: true });
+        mkdirSync(vendorFolder, { recursive: true });
+        for (const fileName of readdirSync(librarySource).filter((name) => name.endsWith(".js"))) {
+          writeFileSync(join(vendorFolder, fileName), readFileSync(join(librarySource, fileName)));
+        }
       }
     }
   }
@@ -341,7 +408,7 @@ class SiteBuilder {
   /**
    * Render each site's agent templates and build its network with the official script.
    *
-   * A site's agent/ folder may hold <network>.hocon.template and agent-manifest.template.json.
+   * A site's agent/ folder holds <network>.hocon.template and may hold agent-manifest.template.json.
    * Placeholders such as {{origin.tidewheel}} are replaced with this environment's origins.
    *
    * :param siteConfig: The environment's site config.
@@ -360,21 +427,36 @@ class SiteBuilder {
       for (const templateName of readdirSync(agentFolder).filter((fileName) => fileName.endsWith(".template") || fileName.endsWith(".template.json"))) {
         const outputName = templateName.replace(".template.json", ".json").replace(".template", "");
         const rendered = SiteBuilder.renderTemplate(readFileSync(join(agentFolder, templateName), "utf8"), siteConfig);
+        const leftover = rendered.match(/\{\{[^{}]*\}\}/);
+        if (leftover) {
+          throw new Error(`${join(agentFolder, templateName)} has a placeholder the build does not fill: ${leftover[0]}`);
+        }
         writeFileSync(join(publicFolder, outputName), rendered, "utf8");
       }
       const hoconPath = join(publicFolder, `${site.network}.hocon`);
       if (!existsSync(hoconPath)) {
-        continue;
+        throw new Error(`${site.folder}/agent has no ${site.network}.hocon.template, the network named in config/sites.${siteConfig.environment}.json.`);
       }
-      const output = execFileSync(process.execPath, [SiteBuilder.KIT_BUILD_SCRIPT, hoconPath, "--manifest", join(publicFolder, "agent-manifest.json")], { encoding: "utf8" });
-      console.log(`network ${site.network}:\n${output.trim().split("\n").slice(-4).join("\n")}`);
+      const build = spawnSync(process.execPath, [SiteBuilder.KIT_BUILD_SCRIPT, hoconPath, "--manifest", join(publicFolder, "agent-manifest.json")], { encoding: "utf8" });
+      const buildOutput = [build.stdout, build.stderr].join("").trim();
+      if (build.status !== 0) {
+        throw new Error(`build_network.mjs failed for ${site.network}:\n${buildOutput || build.error?.message}`);
+      }
+      const warnings = buildOutput.split("\n").filter((line) => line.startsWith("WARNING"));
+      console.log(`network ${site.network}: built${warnings.length ? `, with ${warnings.length} warning(s)` : ""}`);
+      for (const warning of warnings) {
+        console.log(`  ${warning}`);
+      }
     }
   }
 
   /**
-   * Write each site's Cloudflare Pages _headers file, with the headers the agentify-website
-   * skill asks a host to send: CORS only on the public agent files, the coded-tool worker's
-   * CSP, and no framing block (other sites load bridge/action-bridge.html in a frame).
+   * Write each site's Cloudflare Pages _headers file. It gives CORS to the public agent
+   * files the agentify-website skill lists, to everything under /.well-known/, to
+   * site-config.json, and to trust-list.json and data/passports-public.json, which other
+   * sites read. It sets the coded-tool worker's CSP and leaves out any framing block,
+   * because other sites load bridge/action-bridge.html in a frame. Pages itself also adds
+   * Access-Control-Allow-Origin: * to every static file.
    *
    * :param siteConfig: The environment's site config.
    */
@@ -391,7 +473,7 @@ class SiteBuilder {
         "/site-config.json",
         "/trust-list.json",
         "/data/passports-public.json",
-      ];
+      ].filter((path) => path.endsWith("/*") || existsSync(join(publicFolder, path)));
       const lines = [];
       for (const path of publicFiles) {
         lines.push(path, corsOpen, "");
@@ -407,6 +489,63 @@ class SiteBuilder {
       );
       writeFileSync(join(publicFolder, "_headers"), lines.join("\n"), "utf8");
     }
+  }
+
+  /**
+   * Write each site's 404.html. Without one, Cloudflare Pages answers a path with no file
+   * with the home page and status 200. The page takes the home page's icon, theme colour,
+   * masthead and footer, uses the site's stylesheet and shows the network bar, so a visitor
+   * who lands on it can go on to any of the five sites.
+   *
+   * :param siteConfig: The environment's site config.
+   */
+  static writeNotFoundPages(siteConfig) {
+    for (const site of Object.values(siteConfig.sites)) {
+      const publicFolder = join(SiteBuilder.REPO_ROOT, site.folder, "public");
+      const homePage = readFileSync(join(publicFolder, "index.html"), "utf8");
+      // The page answers paths at any depth, so its links and files start at the site root.
+      const fromHomePage = (pattern) => (homePage.match(pattern)?.[0] || "").replace(/(href|src)="\.\//g, "$1=\"/");
+      const siteName = SiteBuilder.escapeHtml(site.name);
+      const lines = [
+        "<!doctype html>",
+        "<html lang=\"en\">",
+        "<head>",
+        "  <meta charset=\"utf-8\">",
+        "  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">",
+        `  <title>${siteName} &middot; Page not found</title>`,
+        `  ${fromHomePage(/<link rel="icon"[^>]*>/)}`,
+        `  ${fromHomePage(/<meta name="theme-color"[^>]*>/)}`,
+        "  <link rel=\"stylesheet\" href=\"/styles.css\">",
+        "  <script type=\"module\">",
+        "    import { NetworkBar } from \"/vendor/site-chrome/network-bar.js\";",
+        "    import { SITE_CONFIG } from \"/site-config.js\";",
+        "    NetworkBar.mount(document.getElementById(\"network-bar\"), SITE_CONFIG);",
+        "  </script>",
+        "</head>",
+        "<body>",
+        "  <nav id=\"network-bar\" class=\"network-bar\" aria-label=\"PassportLoop demo sites\"></nav>",
+        `  ${fromHomePage(/<header class="masthead"[\s\S]*?<\/header>/)}`,
+        "  <main class=\"wrap\">",
+        "    <h1>Page not found</h1>",
+        `    <p>There is no page at this address. <a href="/">Go to the ${siteName} home page</a>.</p>`,
+        "  </main>",
+        `  ${fromHomePage(/<footer[\s\S]*?<\/footer>/)}`,
+        "</body>",
+        "</html>",
+      ];
+      writeFileSync(join(publicFolder, "404.html"), lines.filter((line) => line.trim()).join("\n") + "\n", "utf8");
+    }
+  }
+
+  /**
+   * Escape text for HTML, in an element or a quoted attribute.
+   *
+   * :param text: The text.
+   * :return: The escaped text.
+   */
+  static escapeHtml(text) {
+    const entities = { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" };
+    return String(text).replace(/[&<>"]/g, (character) => entities[character]);
   }
 
   /**

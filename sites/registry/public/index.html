@@ -3,30 +3,37 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Marrow Point Battery Registry</title>
+  <title>Marrow Point Battery Registry · Trust list</title>
   <meta name="description" content="Fictional demo registry of operators with a legitimate interest in EU battery passport data.">
+  <meta name="theme-color" content="#1d3f72">
+  <meta property="og:title" content="Marrow Point Battery Registry · Trust list">
+  <meta property="og:description" content="Fictional demo registry of operators with a legitimate interest in EU battery passport data.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./styles.css">
   <script type="module" src="./js/registry-page.js"></script>
 </head>
 <body>
+  <nav id="network-bar" class="network-bar" aria-label="PassportLoop demo sites"></nav>
   <header class="masthead">
     <div class="wrap masthead-row">
-      <div class="brand">
+      <a class="brand" href="./">
         <span class="brand-mark" aria-hidden="true">MP</span>
         <span>
           <span class="brand-name">Marrow Point Battery Registry</span>
           <span class="brand-sub">Operators with a legitimate interest in battery passport data</span>
         </span>
-      </div>
+      </a>
       <span class="demo-flag">Fictional demo</span>
     </div>
   </header>
 
   <main class="wrap">
     <section class="intro">
-      <h1>Who may open the restricted part of a battery passport?</h1>
-      <p>From 18 February 2027, e-bike, e-scooter, electric-car and large industrial batteries sold in the EU need a battery passport (Regulation (EU) 2023/1542, Article 77). Some of it is public. Dismantling information and data on an individual battery are only for persons with a <em>legitimate interest</em>: repairers, remanufacturers, second-life operators and recyclers, or the battery's own purchaser.</p>
-      <p>This registry is a stand-in for the list the Commission's implementing act under Article 77(9) will define. It signs a short-lived list of operators and their signing keys. Passport services check that signature, the list's dates and each operator's status before they release anything. A revoked operator is refused at once.</p>
+      <h1>Who may open the restricted parts of a battery passport</h1>
+      <p>From 18 February 2027, batteries for light means of transport (such as e-bikes and e-scooters), electric-vehicle batteries and industrial batteries above 2 kWh placed on the EU market need a battery passport (Regulation (EU) 2023/1542, Article 77). Part of the passport is public. Dismantling information and data on an individual battery are only for persons with a <em>legitimate interest</em>: repairers, remanufacturers, second-life operators and recyclers, or the battery's own purchaser.</p>
+      <p>Article 77(9) requires the Commission to set out in an implementing act who counts as a person with a legitimate interest. In this demo, this registry's signed list stands in for that act. The list names each operator and its signing key.</p>
+      <p>Before a passport service releases dismantling information to an operator, it checks the list's signature and dates and the operator's status, and it refuses any operator the list marks as revoked. Owners are not on the list. They open the data on their own battery with the owner code from the card that came with the battery.</p>
     </section>
 
     <section class="panel" aria-labelledby="list-title">
@@ -36,27 +43,32 @@
       </div>
       <dl class="list-facts" id="list-facts"></dl>
       <div class="table-scroll">
-        <table class="operators">
+        <table class="operators stack-table">
           <caption class="visually-hidden">Registered operators</caption>
           <thead>
-            <tr><th scope="col">Operator</th><th scope="col">Site</th><th scope="col">Roles</th><th scope="col">Status</th><th scope="col">Certificate</th></tr>
+            <tr><th scope="col">Operator</th><th scope="col">Site</th><th scope="col">Roles</th><th scope="col">Status</th><th scope="col" class="certificate">Certificate</th></tr>
           </thead>
           <tbody id="operator-rows"></tbody>
         </table>
       </div>
-      <p class="note">Check it yourself: <a href="./trust-list.json">trust-list.json</a> is signed with ES256 over its canonical JSON. The registry's public key is <a href="./.well-known/registry-key.json">/.well-known/registry-key.json</a>.</p>
+      <div class="check-box">
+        <h3>Check it yourself</h3>
+        <p><a href="./trust-list.json">trust-list.json</a> is signed with ES256 (ECDSA on the P-256 curve with SHA-256) over the canonical JSON of its payload, with object keys sorted at every level. The registry's public key is at <a href="./.well-known/registry-key.json">/.well-known/registry-key.json</a>.</p>
+        <p>This page checks the signature and the list's dates in your browser, with Web Crypto. The café and both repair shops check the list the same way, and Tidewheel's server checks it before it releases a repair dossier. Each site has the registry's public key built in, so a list signed with another key is refused.</p>
+      </div>
     </section>
 
-    <section class="panel">
-      <h2>What each role may read</h2>
+    <section class="panel" aria-labelledby="roles-title">
+      <h2 id="roles-title">What each role may read</h2>
       <div class="table-scroll">
-        <table>
+        <table class="roles stack-table">
+          <caption class="visually-hidden">Who may read each part of the passport</caption>
           <thead><tr><th scope="col">Part of the passport</th><th scope="col">Legal basis</th><th scope="col">Who</th></tr></thead>
           <tbody>
-            <tr><td>Public information on the battery model</td><td>Annex XIII, point 1</td><td>Anyone</td></tr>
-            <tr><td>Detailed composition, part numbers, dismantling and safety information</td><td>Annex XIII, point 2; Art. 77(2)</td><td>Registered repairers, remanufacturers, second-life operators and recyclers, for that purpose</td></tr>
-            <tr><td>State of health, status and usage of one battery</td><td>Annex XIII, point 4; Art. 14(2)</td><td>The battery's purchaser, or a party acting on their behalf, with their consent</td></tr>
-            <tr><td>Test reports</td><td>Annex XIII, point 3</td><td>Notified bodies, market surveillance authorities, the Commission</td></tr>
+            <tr><th scope="row">Public information on the battery model</th><td data-label="Legal basis">Annex XIII, point 1</td><td data-label="Who">Anyone</td></tr>
+            <tr><th scope="row">Detailed composition, part numbers, dismantling and safety information</th><td data-label="Legal basis">Annex XIII, point 2; Art. 77(2)</td><td data-label="Who">Registered repairers, remanufacturers, second-life operators and recyclers, for that purpose</td></tr>
+            <tr><th scope="row">State of health, status and usage of one battery</th><td data-label="Legal basis">Annex XIII, point 4; Art. 14(2)</td><td data-label="Who">The battery's purchaser, or a party acting on their behalf, with their consent</td></tr>
+            <tr><th scope="row">Test reports</th><td data-label="Legal basis">Annex XIII, point 3</td><td data-label="Who">Notified bodies, market surveillance authorities, the Commission</td></tr>
           </tbody>
         </table>
       </div>
@@ -64,7 +76,7 @@
   </main>
 
   <footer class="wrap footer">
-    <p>Part of PassportLoop, an open-source demo for the Open Agentic Web Challenge. All organisations, people and data here are fictional. Not legal advice.</p>
+    <p>The Marrow Point Battery Registry and the operators it lists are fictional. This page is part of PassportLoop, an open-source demo for the Open Agentic Web Challenge. Not legal advice.</p>
   </footer>
 </body>
 </html>

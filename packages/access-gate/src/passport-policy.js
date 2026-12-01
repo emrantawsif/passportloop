@@ -32,26 +32,30 @@ export class PassportPolicy {
 
   /**
    * Purposes for the battery-model tier, and the registry role each one needs.
-   * Article 77(2): dismantling, safety and detailed composition, essential to allow
-   * repairers, remanufacturers, second-life operators and recyclers to do their work.
+   * Article 77(2), third subparagraph, point (a): dismantling, safety and detailed
+   * composition, essential to allow repairers, remanufacturers, second-life operators and
+   * recyclers to do their work. The map has no prototype, so a name such as "toString" is
+   * never a purpose.
    */
-  static MODEL_PURPOSES = {
+  static MODEL_PURPOSES = Object.freeze({
+    __proto__: null,
     repair: "repairer",
     remanufacturing: "remanufacturer",
     second_life: "second_life_operator",
     recycling: "recycler",
-  };
+  });
 
   /**
    * Purposes for the individual-battery tier, which needs the purchaser's own consent.
    * Article 14(2) gives the purchaser, or a third party acting on their behalf,
-   * read-only access for these purposes.
+   * read-only access for these purposes. No prototype, as for MODEL_PURPOSES.
    */
-  static INDIVIDUAL_PURPOSES = {
+  static INDIVIDUAL_PURPOSES = Object.freeze({
+    __proto__: null,
     energy_market: "Article 14(2)(a): making the battery available to independent aggregators or market participants",
     residual_value_assessment: "Article 14(2)(b): evaluating the residual value, remaining lifetime and capability for further use",
     reuse_repurposing_remanufacturing: "Article 14(2)(c): facilitating preparation for re-use, repurposing or remanufacturing",
-  };
+  });
 
   /**
    * Registry roles that may read the authority tier.
@@ -72,9 +76,19 @@ export class PassportPolicy {
    * Tell whether a tier name is known.
    *
    * :param tierName: The tier's key.
-   * :return: True for one of TIERS.
+   * :return: True for one of TIERS. A value that is not a string, such as ["public"], is never a tier.
    */
   static isTier(tierName) {
-    return Object.hasOwn(PassportPolicy.TIERS, tierName);
+    return typeof tierName === "string" && Object.hasOwn(PassportPolicy.TIERS, tierName);
+  }
+
+  /**
+   * Normalise an owner code the way people type it: upper case, no spaces.
+   *
+   * :param ownerCode: The code as typed.
+   * :return: The normalised code.
+   */
+  static normaliseOwnerCode(ownerCode) {
+    return String(ownerCode).toUpperCase().replace(/\s+/g, "");
   }
 }

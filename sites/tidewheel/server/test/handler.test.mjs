@@ -131,6 +131,16 @@ test("the MCP server answers initialize, tools/list, notifications and preflight
   assert.match(preflight.headers.get("Access-Control-Allow-Headers"), /Authorization/);
 });
 
+test("the MCP server answers ping, gives -32602 for an unknown tool and accepts a lower-case bearer scheme", async () => {
+  const pinged = await post("/mcp", { jsonrpc: "2.0", id: 3, method: "ping" });
+  assert.deepEqual(pinged.json, { jsonrpc: "2.0", id: 3, result: {} });
+  const unknownTool = await post("/mcp", { jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "get_battery", arguments: {} } });
+  assert.equal(unknownTool.json.error.code, -32602);
+  const quaysideToken = await tokenFor("quayside");
+  const lowerCase = await callDossier({ passport_id: "TW-LMT-000123", purpose: "repair" }, { Origin: QUAYSIDE, Authorization: `bearer ${quaysideToken}` });
+  assert.equal(lowerCase.isError, false);
+});
+
 test("the repair dossier needs a registered operator's token", async () => {
   const withoutToken = await callDossier({ passport_id: "TW-LMT-000123", purpose: "repair" }, { Origin: CAFE });
   assert.equal(withoutToken.isError, true);
@@ -146,32 +156,128 @@ test("the repair dossier needs a registered operator's token", async () => {
   const cellbarrowToken = await tokenFor("cellbarrow");
   const revoked = await callDossier({ passport_id: "TW-LMT-000123", purpose: "repair" }, { Origin: CELLBARROW, Authorization: `Bearer ${cellbarrowToken}` });
   assert.equal(revoked.isError, true);
-  assert.match(revoked.outcome.reason, /revoked the credential of Cellbarrow Fix-It on 2026-11-20/);
+  assert.match(revoked.outcome.reason, /Cellbarrow Fix-It's registry credential was revoked on 20 Nov 2026 because/);
 
   const borrowed = await callDossier({ passport_id: "TW-LMT-000123", purpose: "repair" }, { Origin: CELLBARROW, Authorization: `Bearer ${quaysideToken}` });
   assert.equal(borrowed.isError, true);
   assert.match(borrowed.outcome.reason, /request came from/);
 
+  const logLengthBefore = PassportService.accessLog.length;
   const wrongPurpose = await callDossier({ passport_id: "TW-LMT-000123", purpose: "recycling" }, { Origin: QUAYSIDE, Authorization: `Bearer ${quaysideToken}` });
   assert.equal(wrongPurpose.isError, true);
   assert.match(wrongPurpose.outcome.reason, /does not cover the purpose/);
+  assert.equal(PassportService.accessLog.length, logLengthBefore + 1, "the purpose refusal is logged");
 
   const expiredToken = await tokenFor("quayside", { iat: Math.floor(Date.now() / 1000) - 3600, exp: Math.floor(Date.now() / 1000) - 2700 });
   const expired = await callDossier({ passport_id: "TW-LMT-000123", purpose: "repair" }, { Origin: QUAYSIDE, Authorization: `Bearer ${expiredToken}` });
   assert.match(expired.outcome.reason, /expired/);
 });
 
-test("a registry outage keeps restricted data closed", async () => {
+test("a dossier request without a passport id or with an unknown purpose is refused before any token check, and not logged", async () => {
+  const logLengthBefore = PassportService.accessLog.length;
+  const noPassport = await callDossier({ purpose: "repair" }, { Origin: CAFE });
+  assert.equal(noPassport.isError, true);
+  assert.equal(noPassport.outcome.reason, "Give the battery's passport id, such as TW-LMT-000123.");
+  const unknownPurpose = await callDossier({ passport_id: "TW-LMT-000123", purpose: "marketing" }, { Origin: CAFE });
+  assert.equal(unknownPurpose.outcome.reason, "Choose one of the purposes the regulation names: repair, remanufacturing, second_life, recycling.");
+  const arrayPurpose = await callDossier({ passport_id: "TW-LMT-000123", purpose: ["repair"] }, { Origin: QUAYSIDE, Authorization: `Bearer ${await tokenFor("quayside")}` });
+  assert.equal(arrayPurpose.isError, true);
+  assert.match(arrayPurpose.outcome.reason, /^Choose one of the purposes/);
+  assert.equal(PassportService.accessLog.length, logLengthBefore, "nothing is logged");
+});
+
+test("a registry outage or a trust list that is not JSON keeps restricted data closed", async () => {
   globalThis.fetch = async () => new Response("down", { status: 503 });
   const quaysideToken = await tokenFor("quayside");
   const outcome = await callDossier({ passport_id: "TW-LMT-000123", purpose: "repair" }, { Origin: QUAYSIDE, Authorization: `Bearer ${quaysideToken}` });
   assert.equal(outcome.isError, true);
   assert.match(outcome.outcome.reason, /stays closed/);
+  // An HTML page with status 200, such as a host's fallback page.
+  globalThis.fetch = async () => new Response("<!doctype html><title>Registry</title>", { status: 200, headers: { "Content-Type": "text/html" } });
+  const htmlList = await callDossier({ passport_id: "TW-LMT-000123", purpose: "repair" }, { Origin: QUAYSIDE, Authorization: `Bearer ${quaysideToken}` });
+  assert.equal(htmlList.isError, true);
+  assert.equal(htmlList.outcome.reason, "The registry's trust list is not valid JSON, so restricted data stays closed.");
 });
 
 test("every release and refusal is in a valid hash-chained log", async () => {
-  assert.ok(PassportService.accessLog.length >= 5);
-  assert.deepEqual(await AccessLog.verifyChain(PassportService.accessLog), { ok: true });
-  const logText = JSON.stringify(PassportService.accessLog);
-  assert.equal(logText.includes("TW-7Q4K"), false, "no owner codes in the log");
+  const entries = PassportService.accessLog.map((record) => record.entry);
+  const logged = (predicate) => entries.some(predicate);
+  assert.ok(logged((entry) => entry.event === "released" && entry.tier === "individual" && entry.released_to === CAFE), "the health release");
+  assert.ok(logged((entry) => entry.event === "released" && entry.tier === "legitimate_interest_model" && entry.released_to === QUAYSIDE), "the dossier release");
+  assert.ok(logged((entry) => entry.event === "refused" && entry.reason === "wrong owner code"), "a wrong owner code");
+  assert.ok(logged((entry) => entry.event === "refused" && /revoked/.test(entry.reason)), "the revoked shop");
+  assert.ok(logged((entry) => entry.event === "refused" && /No operator access token/.test(entry.reason)), "the missing token");
+  assert.ok(logged((entry) => entry.event === "refused" && /request came from/.test(entry.reason)), "the borrowed token");
+  assert.ok(logged((entry) => entry.event === "refused" && /has expired/.test(entry.reason)), "the expired token");
+  assert.ok(logged((entry) => entry.event === "refused" && /stays closed/.test(entry.reason)), "the registry outage");
+  assert.deepEqual(await AccessLog.verifyChain(PassportService.accessLog, PassportService.accessLogStart), { ok: true });
+  const logText = JSON.stringify(PassportService.accessLog).toUpperCase();
+  for (const ownerCode of ["TW-7Q4K-2M9P", "TW-0000-0000", "TW-3J8D-6X2L"]) {
+    assert.equal(logText.includes(ownerCode), false, `no owner code ${ownerCode} in the log`);
+  }
+});
+
+test("a battery locked after five wrong codes opens again once the lock time has passed", async () => {
+  const request = { passport_id: "TW-LMT-000789", recipient_origin: CAFE, purpose: "residual_value_assessment" };
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    await post("/api/health", { ...request, owner_code: "TW-0000-0000" }, { Origin: MAKER });
+  }
+  assert.equal((await post("/api/health", { ...request, owner_code: "TW-9V5N-4C7R" }, { Origin: MAKER })).status, 429);
+  PassportService.failedOwnerAttempts.get("TW-LMT-000789|local").lockedUntil = Date.now() - 1;
+  assert.equal((await post("/api/health", { ...request, owner_code: "TW-9V5N-4C7R" }, { Origin: MAKER })).status, 200);
+});
+
+test("wrong owner codes from one address do not lock the battery for another address", async () => {
+  const request = { passport_id: "TW-LMT-000123", recipient_origin: CAFE, purpose: "residual_value_assessment" };
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    await post("/api/health", { ...request, owner_code: "TW-0000-0000" }, { "CF-Connecting-IP": "203.0.113.7" });
+  }
+  assert.equal((await post("/api/health", { ...request, owner_code: "TW-7Q4K-2M9P" }, { Origin: MAKER, "CF-Connecting-IP": "203.0.113.7" })).status, 429);
+  assert.equal((await post("/api/health", { ...request, owner_code: "TW-7Q4K-2M9P" }, { Origin: MAKER, "CF-Connecting-IP": "198.51.100.9" })).status, 200);
+});
+
+test("Object.prototype names, an array purpose, a null body and a data: recipient are refused without a release", async () => {
+  const toStringPurpose = await post("/api/health", { passport_id: "TW-LMT-000123", owner_code: "TW-7Q4K-2M9P", recipient_origin: CAFE, purpose: "toString" }, { Origin: MAKER });
+  assert.equal(toStringPurpose.status, 400);
+  const arrayPurpose = await post("/api/health", { passport_id: "TW-LMT-000123", owner_code: "TW-7Q4K-2M9P", recipient_origin: CAFE, purpose: ["residual_value_assessment"] }, { Origin: MAKER });
+  assert.equal(arrayPurpose.status, 400);
+  const constructorId = await post("/api/health", { passport_id: "constructor", owner_code: "x", recipient_origin: CAFE, purpose: "residual_value_assessment" }, { Origin: MAKER });
+  assert.equal(constructorId.status, 404);
+  assert.equal((await post("/api/health", null, { Origin: MAKER })).status, 400);
+  const dataRecipient = await post("/api/health", { passport_id: "TW-LMT-000123", owner_code: "TW-7Q4K-2M9P", recipient_origin: "data:text/plain,x", purpose: "residual_value_assessment" }, { Origin: MAKER });
+  assert.equal(dataRecipient.status, 400);
+});
+
+test("a server failure on /mcp keeps its CORS headers and quotes nothing internal", async (t) => {
+  t.mock.method(console, "error", () => {});
+  const quaysideToken = await tokenFor("quayside");
+  const response = await handleRequest(new Request(`${MAKER}/mcp`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Origin: QUAYSIDE, Authorization: `Bearer ${quaysideToken}` },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 8, method: "tools/call", params: { name: "get_repair_dossier", arguments: { passport_id: "TW-LMT-000123", purpose: "repair" } } }),
+  }), { SIGNING_KEY_JWK: "not json" });
+  assert.equal(response.status, 500);
+  assert.equal(response.headers.get("Access-Control-Allow-Origin"), QUAYSIDE);
+  assert.deepEqual(await response.json(), { ok: false, reason: "The passport service failed. Nothing was released." });
+});
+
+test("the access log stays verifiable when requests overlap and after old records are dropped", async () => {
+  await Promise.all(Array.from({ length: 5 }, () => callDossier({ passport_id: "TW-LMT-000123", purpose: "repair" }, { Origin: CAFE })));
+  for (let index = 0; index <= PassportService.ACCESS_LOG_LIMIT; index += 1) {
+    await PassportService.logEntry({ event: "test", index: index });
+  }
+  assert.equal(PassportService.accessLog.length, PassportService.ACCESS_LOG_LIMIT);
+  const response = await handleRequest(new Request(`${MAKER}/api/access-log`), ENV);
+  assert.deepEqual((await response.json()).verified, { ok: true });
+});
+
+test("a wrong method on an API path gets 405 with an Allow header, and an unknown path 404", async () => {
+  const healthGet = await handleRequest(new Request(`${MAKER}/api/health`), ENV);
+  assert.equal(healthGet.status, 405);
+  assert.equal(healthGet.headers.get("Allow"), "POST");
+  const logPost = await post("/api/access-log", {});
+  assert.equal(logPost.status, 405);
+  assert.equal(logPost.headers.get("Allow"), "GET, HEAD");
+  assert.equal((await handleRequest(new Request(`${MAKER}/api/access-log`, { method: "HEAD" }), ENV)).status, 200);
+  assert.equal((await handleRequest(new Request(`${MAKER}/api/no-such-path`), ENV)).status, 404);
 });

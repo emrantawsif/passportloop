@@ -1,5 +1,4 @@
-// PassportLoop access gate: tiered, purpose-bound, least-disclosure release of battery
-// passport data, with signed trust lists, revocation, data facts and receipts.
+// Public entry point of @passportloop/access-gate.
 export { CanonicalJson } from "./canonical-json.js";
 export { PassportCrypto } from "./passport-crypto.js";
 export { PassportPolicy } from "./passport-policy.js";

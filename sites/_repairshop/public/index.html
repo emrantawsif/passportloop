@@ -3,14 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{shop.name}}</title>
-  <meta name="description" content="Fictional e-bike battery repair shop on the open agentic web.">
+  <title>{{shop.name}} · Battery repairs</title>
+  <meta name="description" content="E-bike battery repair prices and quotes at {{shop.name}}, a fictional repair shop in the PassportLoop demo for the Open Agentic Web Challenge.">
+  <meta name="theme-color" content="{{shop.colors.primary}}">
+  <meta property="og:title" content="{{shop.name}} · Battery repairs">
+  <meta property="og:description" content="E-bike battery repair prices and quotes at {{shop.name}}, a fictional repair shop in the PassportLoop demo for the Open Agentic Web Challenge.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="./favicon-{{shop.network}}.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./styles.css">
   <link rel="stylesheet" href="./assistant.css">
   <script type="module" src="./js/shop-page.js"></script>
   <script type="module" src="./site.js"></script>
 </head>
 <body>
+  <nav id="network-bar" class="network-bar" aria-label="PassportLoop demo sites"></nav>
   <header class="masthead">
     <div class="wrap masthead-row">
       <a class="brand" href="./">
@@ -24,42 +30,67 @@
   <main class="wrap">
     <section class="hero">
       <h1>E-bike battery repairs</h1>
-      <p>{{shop.address}} · {{shop.hours}}</p>
-      <p><span id="registry-status" class="registry-badge">Checking the registry…</span></p>
+      <p class="hero-facts"><span class="nowrap">{{shop.address}}</span> · <span class="nowrap">{{shop.hours}}</span></p>
+      <p><span id="registry-status" class="registry-badge" role="status">Checking the registry…</span></p>
+      <p class="hint">This status comes from the <a id="registry-source-link" href="#">Marrow Point Battery Registry</a>. This page checks the registry's signed list in your browser.</p>
     </section>
 
     <div class="columns">
       <section class="card" aria-labelledby="prices-title">
         <h2 id="prices-title">Prices</h2>
-        <table class="prices"><tbody id="price-rows"></tbody></table>
-        <p class="hint">Cells are charged at our parts price per cell. Warranty on our work: <strong id="warranty"></strong>.</p>
+        <table class="prices">
+          <caption class="visually-hidden">Price list</caption>
+          <tbody id="price-rows"></tbody>
+        </table>
+        <p class="hint">Labour prices do not include the cells. Warranty on our work: <strong id="warranty"></strong>.</p>
+        <section class="quote-rules" aria-labelledby="rules-title">
+          <h3 id="rules-title">How we quote</h3>
+          <p>The first rule that fits the battery decides the quote.</p>
+          <ol>
+            <li>A mechanical impact, temperature alarm, swelling or water ingress in the passport means a safety inspection before any repair.</li>
+            <li>Without the state of health, or from 65 % to under 80 % without the weakest cell group, the quote lists the price of each option.</li>
+            <li>At 80 % state of health or more, with no cell group below 70 %, the battery needs no repair.</li>
+            <li>At 65 % or more, when the weakest cell group is below the pack's state of health but at 45 % or more, we replace that group.</li>
+            <li>Otherwise we re-cell the whole pack.</li>
+          </ol>
+          <p>The assistant's quotes come from the same rules and price list.</p>
+        </section>
       </section>
 
       <section class="card" aria-labelledby="quote-title">
         <h2 id="quote-title">Quote for a Tidewheel battery</h2>
         <form id="quote-form" novalidate>
           <label for="quote-passport">Passport ID</label>
-          <input id="quote-passport" name="passport_id" placeholder="TW-LMT-000123" autocomplete="off" spellcheck="false" maxlength="20">
+          <input id="quote-passport" name="passport_id" placeholder="TW-LMT-000123" autocomplete="off" spellcheck="false" maxlength="20" aria-describedby="quote-passport-hint">
+          <p id="quote-passport-hint" class="hint">Printed under the QR code on the battery's case.</p>
           <div class="field-row">
-            <div><label for="quote-soh">State of health %</label><input id="quote-soh" name="soh_pct" type="number" min="0" max="100" inputmode="numeric"></div>
-            <div><label for="quote-weakest">Weakest cell group %</label><input id="quote-weakest" name="weakest_pct" type="number" min="0" max="100" inputmode="numeric"></div>
+            <div><label for="quote-soh">State of health %</label><input id="quote-soh" name="soh_pct" type="number" min="0" max="100" inputmode="numeric" aria-describedby="quote-health-hint"></div>
+            <div><label for="quote-weakest">Weakest cell group %</label><input id="quote-weakest" name="weakest_pct" type="number" min="0" max="100" inputmode="numeric" aria-describedby="quote-health-hint"></div>
           </div>
-          <label for="quote-events">Negative events (optional, comma-separated)</label>
-          <input id="quote-events" name="events" placeholder="deep discharge, mechanical impact" autocomplete="off" maxlength="120">
+          <p id="quote-health-hint" class="hint">Owners can read these values in the battery's passport on Tidewheel's site, with their owner code. Leave them empty to see the price of each option.</p>
+          <fieldset class="events">
+            <legend>Negative events recorded in the passport</legend>
+            <label><input type="checkbox" name="events" value="deep discharge"> Deep discharge</label>
+            <label><input type="checkbox" name="events" value="mechanical impact"> Mechanical impact</label>
+            <label><input type="checkbox" name="events" value="temperature alarm"> Temperature alarm</label>
+            <label><input type="checkbox" name="events" value="swelling"> Swelling</label>
+            <label><input type="checkbox" name="events" value="water ingress"> Water ingress</label>
+          </fieldset>
           <button type="submit">Get a quote</button>
         </form>
-        <div id="quote-result" class="quote-result" hidden aria-live="polite"></div>
+        <div id="quote-result" class="quote-result" aria-live="polite"></div>
       </section>
     </div>
 
     <section class="card workshop" aria-labelledby="workshop-title">
       <h2 id="workshop-title">Workshop (staff)</h2>
-      <p>Staff sign in here so the assistant can fetch a battery's repair dossier from its maker. The shop's server signs a 15-minute access token. It stays in this page and travels only as a private header to the maker's passport service, never to an AI model.</p>
+      <p>Staff sign in so the assistant can ask Tidewheel for a battery's repair dossier. Tidewheel releases it only if the registry lists this shop as active.</p>
+      <p>A sign-in lasts 15 minutes and ends when the page reloads, for example after you save AI model settings. The access token goes only to Tidewheel's passport service. The AI provider does not receive it.</p>
       <form id="staff-form" class="staff-form" novalidate>
         <div><label for="staff-pin">Staff PIN</label><input id="staff-pin" name="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="12" aria-describedby="staff-message"></div>
         <button type="submit">Sign in</button>
       </form>
-      <p class="hint"><button type="button" id="staff-demo-sign-in" class="secondary">Demo: sign in with the demo staff PIN</button> Fictional demo shop. Real staff use their own PIN.</p>
+      <p id="staff-demo" class="hint"><button type="button" id="staff-demo-sign-in" class="secondary">Sign in with the demo PIN</button></p>
       <div id="staff-active" class="staff-active" hidden>
         <p><strong>Signed in as workshop staff</strong> until <span id="staff-expiry"></span>. Ask the assistant, for example: "Get the repair dossier for TW-LMT-000123."</p>
         <button id="staff-sign-out" type="button" class="secondary">Sign out</button>
@@ -70,8 +101,8 @@
 
     <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
       <h2 id="assistant-heading">Ask {{shop.short_name}}'s repair desk</h2>
-      <p>It quotes repairs from our price list and, for signed-in staff, fetches a battery's repair dossier from Tidewheel.</p>
-      <p class="assistant-note">Your messages and this page's data go to the LLM provider you choose in the settings below. You confirm anything that cannot be undone before it happens.</p>
+      <p>It quotes repairs from our price list and, for signed-in staff, asks Tidewheel for a battery's repair dossier.</p>
+      <p class="assistant-note">Your messages and this page's data go to the AI provider you choose in AI model settings below. You confirm anything that cannot be undone before it happens.</p>
       <p id="assistant-status" role="status">Connecting the assistant… If this message stays, the assistant could not load. You can still use the page directly.</p>
       <div id="agent-app">
         <div data-ns-slot="header"></div>
@@ -85,7 +116,7 @@
   </main>
 
   <footer class="wrap footer">
-    <p>{{shop.name}} is a fictional business in the made-up town of Marrow Point. Part of PassportLoop, an open-source demo for the Open Agentic Web Challenge.</p>
+    <p>{{shop.name}} and the town of Marrow Point are fictional. This page is part of PassportLoop, an open-source demo for the Open Agentic Web Challenge.</p>
   </footer>
 </body>
 </html>
