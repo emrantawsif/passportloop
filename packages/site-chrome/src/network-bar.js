@@ -69,7 +69,7 @@ export class NetworkBar {
    *
    * :param pageDocument: The document that makes the elements.
    * :param site: One entry of SITES.
-   * :param origin: The site's origin, such as "https://passportloop-tidewheel.pages.dev".
+   * :param origin: The site's origin, such as "https://passportloop-tidewheel-bikes.pages.dev".
    * :param isCurrentSite: True for the site the page belongs to.
    * :return: The li element.
    */

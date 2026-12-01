@@ -29,7 +29,7 @@ Type an owner code only on Tidewheel's site, never in a chat. Tidewheel's owner-
 | Site | Role | Agents |
 |---|---|---|
 | [Marrow Point Repair Café](https://passportloop-repaircafe.pages.dev/) | The start page, a neutral advisor for battery owners | `owner_guide` + `options_analyst`; calls 3 partner sites |
-| [Tidewheel Bikes](https://passportloop-tidewheel.pages.dev/) | E-bike maker that publishes the passports. Its server holds the restricted data. | `passport_desk` + `annex_guide` + `dossier_desk`; an MCP server for repair dossiers |
+| [Tidewheel Bikes](https://passportloop-tidewheel-bikes.pages.dev/) | E-bike maker that publishes the passports. Its server holds the restricted data. | `passport_desk` + `annex_guide` + `dossier_desk`; an MCP server for repair dossiers |
 | [Quayside Volt Repair](https://passportloop-quayside.pages.dev/) | Registered repairer that quotes repairs and gets repair dossiers for signed-in staff | `repair_desk`; calls Tidewheel |
 | [Cellbarrow Fix-It](https://passportloop-cellbarrow.pages.dev/) | Repairer whose registry credential was revoked | `repair_desk`; refused by Tidewheel |
 | [Marrow Point Battery Registry](https://passportloop-registry.pages.dev/) | Signed list of operators with a legitimate interest | None. A static page, and your browser checks the list's signature. |
