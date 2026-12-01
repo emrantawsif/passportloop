@@ -10,7 +10,7 @@ import { NetworkBar } from "../packages/site-chrome/src/network-bar.js";
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 // In the order of config/sites.prod.json, which is not the bar's order.
 const ORIGINS = {
-  tidewheel: "https://passportloop-tidewheel.pages.dev",
+  tidewheel: "https://passportloop-tidewheel-bikes.pages.dev",
   quayside: "https://passportloop-quayside.pages.dev",
   cellbarrow: "https://passportloop-cellbarrow.pages.dev",
   repaircafe: "https://passportloop-repaircafe.pages.dev",
@@ -149,7 +149,7 @@ test("the five sites are linked in the bar's own order, each to its home page", 
   NetworkBar.mount(bar, SITE_CONFIG);
   assert.deepEqual(siteLinks(bar).map((siteLink) => [siteLink.textContent, siteLink.href]), [
     ["Repair Café", "https://passportloop-repaircafe.pages.dev/"],
-    ["Tidewheel Bikes", "https://passportloop-tidewheel.pages.dev/"],
+    ["Tidewheel Bikes", "https://passportloop-tidewheel-bikes.pages.dev/"],
     ["Quayside Volt Repair", "https://passportloop-quayside.pages.dev/"],
     ["Cellbarrow Fix-It", "https://passportloop-cellbarrow.pages.dev/"],
     ["Battery Registry", "https://passportloop-registry.pages.dev/"],

@@ -7,8 +7,8 @@
       "name": "Tidewheel Bikes",
       "folder": "sites/tidewheel",
       "network": "tidewheel_passport",
-      "origin": "https://passportloop-tidewheel.pages.dev",
-      "pages_project": "passportloop-tidewheel"
+      "origin": "https://passportloop-tidewheel-bikes.pages.dev",
+      "pages_project": "passportloop-tidewheel-bikes"
     },
     "quayside": {
       "name": "Quayside Volt Repair",
