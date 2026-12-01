@@ -3,15 +3,21 @@ Copyright 2026 The PassportLoop authors
 
 This product is licensed under the Apache License, Version 2.0 (see LICENSE).
 
-Each site under sites/ includes a copy of the browser runtime from the
-agentify-website skill of the Open Agentic Web Challenge repository
-(https://github.com/cognizant-ai-labs/agentic-web, skills/agentify-website/runtime),
-which is licensed under the Apache License, Version 2.0. Its own LICENSE.txt is kept
-next to it, unchanged. Templates from that skill were adapted for the sites' assistants.
+The browser runtime of the agentify-website skill in the Open Agentic Web Challenge
+repository (https://github.com/cognizant-ai-labs/agentic-web,
+skills/agentify-website/runtime) is licensed under the Apache License, Version 2.0.
+It is not stored in this repository. tools/build_all.mjs copies it, unchanged and
+with its own LICENSE.txt, into each agent site's public/runtime folder, so the
+deployed sites include it. Templates from that skill were adapted for the sites'
+assistants.
 
 Passport fields and access tiers follow Regulation (EU) 2023/1542 (the EU Battery
 Regulation), Article 77, Article 14 and Annexes VI and XIII, (c) European Union,
-https://eur-lex.europa.eu/eli/reg/2023/1542/oj. Reuse of EU legal texts is
-authorised under Commission Decision 2011/833/EU.
+https://eur-lex.europa.eu/eli/reg/2023/1542/oj. The README also quotes that
+Regulation and the Commission guidelines on removability and replaceability of
+portable and LMT batteries (OJ C/2026/5531), (c) European Union,
+https://eur-lex.europa.eu/eli/C/2026/5531/oj/eng. Reuse of EU legal texts and
+Commission documents is authorised under Commission Decision 2011/833/EU.
 
-All brands, people, batteries and figures in this repository are fictional demo data.
+All brands, people, batteries and figures in the demo sites and their data are
+fictional.

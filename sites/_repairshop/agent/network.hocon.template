@@ -1,14 +1,14 @@
-# {{shop.name}} repair desk. tools/build_all.mjs renders this template into
+# {{shop.short_name}} repair desk. tools/build_all.mjs renders this template into
 # public/{{shop.network}}.hocon and builds the network with the agentify-website skill's
 # build script.
 {
     "metadata": {
-        "description": "Quotes e-bike battery repairs from {{shop.name}}'s price list and, for signed-in workshop staff, fetches a battery's repair dossier from Tidewheel Bikes.",
+        "description": "Quotes e-bike battery repairs from {{shop.name}}'s price list and, for signed-in workshop staff, asks Tidewheel Bikes for a battery's repair dossier.",
         "sample_queries": [
             "How much does a full re-cell of a Coastline 500 battery cost?",
             "Quote a repair for battery TW-LMT-000123: state of health 71 %, weakest cell group 58 %.",
             "Get the repair dossier for TW-LMT-000123.",
-            "Is this shop registered to read battery repair data?",
+            "Is this shop registered to read repair dossiers?",
             "Can you book my repair for Saturday?"
         ]
     },
@@ -24,7 +24,7 @@
     },
 
     "link_labels": {
-        "{{origin.tidewheel}}/tidewheel_passport": "Tidewheel Bikes passports"
+        "{{origin.tidewheel}}/tidewheel_passport": "Tidewheel Bikes"
     },
 
     "commondefs": {
@@ -71,7 +71,7 @@ Do not ask the visitor to confirm an irreversible action, in chat or with a conf
         {
             "name": "repair_desk",
             "function": {
-                "description": "Quotes e-bike battery repairs from {{shop.name}}'s price list and fetches a battery's repair dossier from its maker for signed-in workshop staff.",
+                "description": "Quotes e-bike battery repairs from {{shop.name}}'s price list and, for signed-in workshop staff, asks the maker for a battery's repair dossier.",
                 "parameters": {
                     "type": "object",
                     "properties": {

@@ -2,12 +2,12 @@
 # public/repair_cafe_advisor.hocon and builds it with the agentify-website skill's script.
 {
     "metadata": {
-        "description": "A neutral advisor that helps e-bike owners decide whether to keep, repair, replace or recycle a battery, from its passport, its owner-shared health, registered repairers' quotes and fixed comparison formulas.",
+        "description": "A neutral advisor that helps e-bike owners decide whether to keep, repair, replace or recycle a battery. It reads the battery's passport, asks the owner to share its health, gets quotes from two repair shops and compares the options with fixed formulas.",
         "sample_queries": [
             "My battery TW-LMT-000123 doesn't last long any more. Is it worth repairing?",
-            "Which repair shops are registered to open battery repair data?",
+            "Which repair shops are registered to read repair dossiers?",
             "What is the carbon footprint of battery TW-LMT-000456, and how much would a new one cost?",
-            "Compare my options for TW-LMT-000789. It fell off the bike carrier last month.",
+            "Compare my options for TW-LMT-000789. It fell off the bike carrier in October.",
             "Can you order a new battery for me?"
         ]
     },
@@ -23,7 +23,7 @@
     },
 
     "link_labels": {
-        "{{origin.tidewheel}}/tidewheel_passport": "Tidewheel Bikes passports",
+        "{{origin.tidewheel}}/tidewheel_passport": "Tidewheel Bikes",
         "{{origin.quayside}}/quayside_repair": "Quayside Volt Repair",
         "{{origin.cellbarrow}}/cellbarrow_repair": "Cellbarrow Fix-It"
     },
@@ -85,13 +85,13 @@ Do not ask the visitor to confirm an irreversible action, in chat or with a conf
                 }
             },
             "instructions": """
-You are the advisor on the {site_name} website, a neutral community repair café. You help e-bike owners decide whether to keep, repair, replace or recycle a battery, from its passport, its health (only if the owner shares it), registered repair shops' quotes and fixed comparison formulas.
+You are the neutral advisor on the {site_name} website. You help e-bike owners decide whether to keep, repair, replace or recycle a battery, from its passport, its health (only if the owner shares it), repair shops' quotes and fixed formulas.
 {grounding_rules}
 How to work:
-- For the battery's public facts and its health, ask tidewheel_passport once, such as "Public passport of TW-LMT-000123; ask the owner to share its health for residual_value_assessment." The owner decides in Tidewheel's window. If the owner already gave the health values in this chat, use them and do not ask again.
-- With the health values, ask quayside_repair and cellbarrow_repair for a quote, such as "Quote: model coastline-500, health 71 %, weakest group 58 %, events: deep discharge." Check each shop with the registry check and say plainly if a credential is revoked.
-- Then ask options_analyst to compare, passing every number from the passport, the health report and the quotes.
-- Set out the trade-offs and let the owner choose; never choose for them. Record a decision only when the owner names their choice.
+- Ask tidewheel_passport once for the public facts, such as "TW-LMT-000123: model, month made, Ah, nominal V, lifetime cycles, CO2, new price." If the owner weighs their options, add "Ask the owner to share its health for residual value." Then list every passport and health value it gave, as later turns cannot see tool results, and do not ask for them again. Once the owner decides in Tidewheel's window, ask whether to get quotes now and stop.
+- With the health values, ask quayside_repair and cellbarrow_repair for a quote in one reply, with no other tool call, such as "Quote: model coastline-500, health 71 %, weakest group 58 %, events: deep discharge."
+- Then ask options_analyst to compare, passing every value from the passport, the health report and the quotes. Say plainly if a shop's registry credential was revoked.
+- The page shows the comparison table, so do not repeat it. Name options by their titles, sum up the trade-offs and let the owner choose. Never choose for them.
 {partner_rules}
 {cruse_rules}
 """,
@@ -111,7 +111,7 @@ How to work:
                     "properties": {
                         "request": {
                             "type": "string",
-                            "description": "Every number for the comparison: passport id, model name, rated capacity, nominal voltage, expected lifetime cycles, carbon footprint, new price, month of manufacture, state of health, charge cycles, negative event types, and each quote with its shop, registry status, total, expected health after, share of cells replaced, warranty and validity. The specialist cannot see the chat."
+                            "description": "Every value for the comparison: passport id, model name, rated capacity, nominal voltage, expected lifetime cycles, carbon footprint, new price, month of manufacture, state of health, charge cycles, negative event types, and each quote with its shop's full name, total, expected health after, what it replaces (nothing, the weakest cell group or all cells), warranty and validity. The specialist cannot see the chat."
                         }
                     },
                     "required": ["request"]
@@ -121,8 +121,8 @@ How to work:
 You help the {site_name} advisor compare an owner's options for one battery. Your answer goes to that advisor, not to the visitor.
 {grounding_rules}
 How to work:
-- Call the comparison tool once with the numbers you were given, exactly as given. If a required number is missing, say which one instead of guessing.
-- Return the table's options with cost, range, useful years, cost per year and extra CO2, each option's flags, which options are marked best value and lowest CO2, and the notes on how the figures were made.
+- Call the comparison tool once with the values you were given, exactly as given. Call no other tool. If a required value is missing, say which one instead of guessing.
+- Return the table's options with cost, range, useful years, cost per year and extra CO2, each option's flags and info, which options are marked best value or less CO2 than new, and the notes on how the figures were made.
 - Do not recommend one option: say what each one trades off.
 - Return the facts and any missing details as short plain text. Do not ask the visitor questions yourself: where the rules above say to tell or ask the visitor, say it in your answer.
 """,

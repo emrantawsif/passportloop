@@ -7,9 +7,11 @@ import { TrustList } from "./trust-list.js";
  * A token is a compact JWS (ES256): base64url(header).base64url(claims).signature.
  * The claims are iss (the operator's origin), aud (the passport service's origin), scope,
  * purposes, iat, exp and jti. The passport service checks the signature against the key
- * the registry lists for that origin, so a token proves both who signs and that the
- * registry still trusts them. In PassportLoop the token travels as a private HTTP header,
- * never through a model.
+ * the registry lists for that origin, so a valid token proves which registered operator
+ * signed it. It does not show that the registry still trusts that operator. A revoked
+ * operator's token still verifies, and AccessGate.decide refuses it. Nothing checks jti,
+ * so a token can be reused until it expires. In PassportLoop the page sends the token in
+ * the Authorization header, and no model sees it.
  */
 export class OperatorToken {
   /**
@@ -65,7 +67,7 @@ export class OperatorToken {
     }
     const operatorEntry = TrustList.operatorFor(verifiedList, claims.iss);
     if (!operatorEntry || !operatorEntry.public_jwk) {
-      return { ok: false, reason: `The token's issuer ${claims.iss} is not in the registry with a signing key.` };
+      return { ok: false, reason: `The token's issuer ${String(claims.iss).slice(0, 200)} is not in the registry with a signing key.` };
     }
     if (operatorEntry.public_jwk.kid && header.kid !== operatorEntry.public_jwk.kid) {
       return { ok: false, reason: "The token was signed with a key the registry does not list for this operator." };
@@ -77,7 +79,7 @@ export class OperatorToken {
     if (claims.aud !== expectations.audience) {
       return { ok: false, reason: "The operator access token is meant for another service." };
     }
-    if (!Number.isInteger(claims.iat) || !Number.isInteger(claims.exp) || claims.exp - claims.iat > OperatorToken.MAX_LIFETIME_SECONDS) {
+    if (!Number.isInteger(claims.iat) || !Number.isInteger(claims.exp) || claims.exp <= claims.iat || claims.exp - claims.iat > OperatorToken.MAX_LIFETIME_SECONDS) {
       return { ok: false, reason: "The operator access token claims an invalid lifetime." };
     }
     if (claims.iat > nowSeconds + OperatorToken.CLOCK_SKEW_SECONDS) {
@@ -87,7 +89,7 @@ export class OperatorToken {
       return { ok: false, reason: "The operator access token has expired. Sign in again on the operator's site." };
     }
     if (expectations.requestOrigin && expectations.requestOrigin !== claims.iss) {
-      return { ok: false, reason: `The token belongs to ${claims.iss}, but the request came from ${expectations.requestOrigin}.` };
+      return { ok: false, reason: `The token belongs to ${claims.iss}, but the request came from ${String(expectations.requestOrigin).slice(0, 200)}.` };
     }
     return { ok: true, operator: operatorEntry, claims: claims };
   }
@@ -103,13 +105,17 @@ export class OperatorToken {
   }
 
   /**
-   * Decode one JSON part of a token.
+   * Decode one part of a token, which must be a JSON object.
    *
    * :param text: The base64url text.
-   * :return: The parsed JSON.
-   * :raises Error: When the part is not base64url JSON.
+   * :return: The parsed object.
+   * :raises Error: When the part is not a base64url-encoded JSON object.
    */
   static decodePart(text) {
-    return JSON.parse(new TextDecoder().decode(PassportCrypto.bytesFromBase64Url(text)));
+    const value = JSON.parse(new TextDecoder().decode(PassportCrypto.bytesFromBase64Url(text)));
+    if (value === null || typeof value !== "object" || Array.isArray(value)) {
+      throw new Error("A token part is not a JSON object.");
+    }
+    return value;
   }
 }

@@ -6,13 +6,16 @@ import { TrustList } from "./trust-list.js";
 /**
  * Decides who may read which tier of a battery passport, and releases only that tier.
  *
- * The decision is plain code that uses only data the model cannot change:
- * - the calling page's origin, which the browser gives the bridge;
- * - a trust list the registry signed and the gate verified;
- * - an owner consent that the maker's own window created after checking the owner's code.
+ * The decision uses only data that a model cannot change:
+ * - the origin of the site that gets the data. A browser supplies it to the maker's own
+ *   pages and bridge. For an MCP server it is the operator token's issuer, which must
+ *   match the request's Origin header when there is one.
+ * - the registry's trust list, after TrustList.verify has checked its signature and dates.
+ * - an owner consent, which the passport service records after it checks the owner code.
  *
- * Every refusal says why. Every release carries data facts: the tier, its legal basis, the
- * source, the dates, a SHA-256 of the released fields, the recipient and a receipt id.
+ * A refusal always carries its reason. A release carries data facts: the tier, its legal
+ * basis, the source, the dates, a SHA-256 of the released fields, the recipient and a
+ * receipt id.
  */
 export class AccessGate {
   /**
@@ -21,9 +24,10 @@ export class AccessGate {
    * :param request: {tier, purpose, callerOrigin, passportId}.
    * :param evidence: {verifiedList, ownerConsent}. verifiedList is a payload from
    *     TrustList.verify, or null when the list could not be verified. ownerConsent is
-   *     the maker window's record, or null.
+   *     the record the passport service made after checking the owner code, or null.
    * :param now: The current time, as a Date.
-   * :return: {allowed: true, basis} or {allowed: false, reason}.
+   * :return: {allowed: true, basis} or {allowed: false, reason}. When an authority role
+   *     grants access, the result also has legal_basis and purpose, which the data facts use.
    */
   static decide(request, evidence, now = new Date()) {
     const tierName = request.tier;
@@ -31,7 +35,7 @@ export class AccessGate {
       return { allowed: false, reason: `Unknown passport tier "${tierName}".` };
     }
     if (tierName === "public") {
-      return { allowed: true, basis: "Public information: anyone may read it." };
+      return { allowed: true, basis: "Anyone may read the public information." };
     }
     if (tierName === "individual") {
       return AccessGate.decideIndividual(request, evidence.ownerConsent, now);
@@ -44,14 +48,22 @@ export class AccessGate {
     if (operatorProblem) {
       return { allowed: false, reason: operatorProblem };
     }
-    if (tierName === "authority") {
-      const authorityRole = operatorEntry.roles.find((roleName) => PassportPolicy.AUTHORITY_ROLES.includes(roleName));
-      if (!authorityRole) {
-        return { allowed: false, reason: `${operatorEntry.name} is registered, but not as a notified body or market surveillance authority.` };
-      }
-      return { allowed: true, basis: `Registered as ${authorityRole} with ${evidence.verifiedList.issuer}.` };
+    // Article 77(2), second subparagraph, point (b): notified bodies, market surveillance
+    // authorities and the Commission may read Annex XIII points 2 and 3. The purposes in the
+    // third subparagraph apply only to persons with a legitimate interest.
+    const authorityRole = operatorEntry.roles.find((roleName) => PassportPolicy.AUTHORITY_ROLES.includes(roleName));
+    if (authorityRole) {
+      return {
+        allowed: true,
+        basis: `Registered as ${authorityRole} with ${evidence.verifiedList.issuer}.`,
+        legal_basis: `Regulation (EU) 2023/1542, Annex XIII point ${tierName === "authority" ? 3 : 2}; Article 77(2), second subparagraph, point (b)`,
+        purpose: authorityRole,
+      };
     }
-    const requiredRole = PassportPolicy.MODEL_PURPOSES[request.purpose];
+    if (tierName === "authority") {
+      return { allowed: false, reason: `${operatorEntry.name} is registered, but not as a notified body or market surveillance authority.` };
+    }
+    const requiredRole = typeof request.purpose === "string" ? PassportPolicy.MODEL_PURPOSES[request.purpose] : undefined;
     if (!requiredRole) {
       return {
         allowed: false,
@@ -68,6 +80,27 @@ export class AccessGate {
   }
 
   /**
+   * Write a registry date the way the pages show it, such as 20 Nov 2026.
+   *
+   * :param isoDate: A date that starts with YYYY-MM-DD.
+   * :return: The date as day, short English month and year, or the input unchanged when
+   *     it does not start with a valid date.
+   */
+  static readableDate(isoDate) {
+    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(isoDate));
+    if (!match) {
+      return String(isoDate);
+    }
+    const monthIndex = Number(match[2]) - 1;
+    const day = Number(match[3]);
+    if (monthIndex < 0 || monthIndex > 11 || day < 1 || day > 31) {
+      return String(isoDate);
+    }
+    return `${day} ${months[monthIndex]} ${match[1]}`;
+  }
+
+  /**
    * Explain why a registry entry cannot be used, or return null when it can.
    *
    * :param operatorEntry: The entry for the caller's origin, or null.
@@ -80,13 +113,21 @@ export class AccessGate {
       return `The site ${callerOrigin} is not in the registry of operators with a legitimate interest.`;
     }
     if (operatorEntry.status === "revoked") {
-      return `The registry revoked the credential of ${operatorEntry.name} on ${operatorEntry.revoked_at || "an unknown date"}: ${operatorEntry.reason || "no reason given"}.`;
+      const why = operatorEntry.reason ? ` because ${operatorEntry.reason}` : "";
+      const when = operatorEntry.revoked_at ? AccessGate.readableDate(operatorEntry.revoked_at) : "an unknown date";
+      return `${operatorEntry.name}'s registry credential was revoked on ${when}${why}.`;
     }
     if (operatorEntry.status !== "active") {
       return `The registry lists ${operatorEntry.name} as "${operatorEntry.status}", not active.`;
     }
-    if (operatorEntry.valid_until && now.getTime() > Date.parse(operatorEntry.valid_until)) {
-      return `The credential of ${operatorEntry.name} expired on ${operatorEntry.valid_until}.`;
+    if (operatorEntry.valid_until) {
+      const validUntilMs = Date.parse(operatorEntry.valid_until);
+      if (!Number.isFinite(validUntilMs)) {
+        return `The registry gives ${operatorEntry.name} an expiry date that cannot be read, so its registry credential is not used.`;
+      }
+      if (now.getTime() > validUntilMs) {
+        return `${operatorEntry.name}'s registry credential expired on ${operatorEntry.valid_until}.`;
+      }
     }
     return null;
   }
@@ -100,7 +141,7 @@ export class AccessGate {
    * :return: {allowed: true, basis} or {allowed: false, reason}.
    */
   static decideIndividual(request, ownerConsent, now) {
-    const purposeText = PassportPolicy.INDIVIDUAL_PURPOSES[request.purpose];
+    const purposeText = typeof request.purpose === "string" ? PassportPolicy.INDIVIDUAL_PURPOSES[request.purpose] : undefined;
     if (!purposeText) {
       return {
         allowed: false,
@@ -156,7 +197,8 @@ export class AccessGate {
       fields: fields,
       passportId: passport.passport_id,
       recipientOrigin: request.callerOrigin,
-      purpose: request.purpose || "public_information",
+      purpose: decision.purpose || request.purpose || "public_information",
+      legalBasis: decision.legal_basis,
       basis: decision.basis,
       source: options.source || "battery passport service",
       asOf: passport.as_of,
@@ -169,7 +211,8 @@ export class AccessGate {
    * Describe a released block: what it is, where it comes from, how fresh it is, a digest
    * anyone can check, and to whom and why it was released.
    *
-   * :param details: {tier, fields, passportId, recipientOrigin, purpose, basis, source, asOf, now}.
+   * :param details: {tier, fields, passportId, recipientOrigin, purpose, legalBasis, basis,
+   *     source, asOf, now}. legalBasis, when given, replaces the tier's own legal basis.
    * :return: A promise of the data facts.
    */
   static async dataFacts(details) {
@@ -181,7 +224,7 @@ export class AccessGate {
     );
     return {
       tier: details.tier,
-      legal_basis: PassportPolicy.TIERS[details.tier].legal_basis,
+      legal_basis: details.legalBasis || PassportPolicy.TIERS[details.tier].legal_basis,
       access_basis: details.basis,
       source: details.source,
       passport_id: details.passportId,

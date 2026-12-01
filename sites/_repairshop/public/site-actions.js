@@ -52,7 +52,7 @@ class SiteActions {
   static quoteAction() {
     return {
       name: "quote_repair",
-      description: "Quote a repair of a Tidewheel e-bike battery from this shop's fixed price list. Give the passport id (or the model) and any health values the visitor or the battery's owner shared: state of health, the weakest cell group's capacity and negative events. Without health values it lists the price of each option. Returns the recommendation, the lines, the total, the expected state of health after the repair and how long the quote is valid, or ok false with a reason. Changes nothing; it does not book a repair.",
+      description: "Quote a repair of a Tidewheel e-bike battery from this shop's fixed price list. Give the passport id (or the model) and any health values the visitor or the battery's owner shared: state of health, the weakest cell group's capacity and negative events. Without health values it lists the price of each option. Returns the recommendation, the lines, the total, the expected state of health after the repair, the share of cells replaced and how long the quote is valid, or ok false with a reason. Changes nothing; it does not book a repair.",
       effect: "read",
       inputSchema: SiteActions.quoteSchema(),
       execute: SiteActions.quote,
@@ -60,7 +60,7 @@ class SiteActions {
   }
 
   /**
-   * The quote's input schema, shared with the action bridge.
+   * The quote's input schema.
    *
    * :return: The JSON schema.
    */
@@ -88,8 +88,6 @@ class SiteActions {
     return App.page.quoteRepair(args);
   }
 }
-
-export { SiteActions };
 
 // The runtime calls the module's registerActions export.
 export const registerActions = SiteActions.registerActions;

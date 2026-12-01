@@ -31,7 +31,7 @@ class BridgeActions {
     });
     actions.register({
       name: "quote_repair",
-      description: "Quote a repair of a Tidewheel e-bike battery from this shop's fixed price list. Give the model (coastline-500 or harbour-625) and any health values from the owner's shared report: state of health, the weakest cell group's capacity and negative events. Returns the recommendation, lines, total, expected state of health after the repair and validity. Changes nothing and books nothing.",
+      description: "Quote a repair of a Tidewheel e-bike battery from this shop's fixed price list. Give the model (coastline-500 or harbour-625) and any health values from the owner's shared report: state of health, the weakest cell group's capacity and negative events. Returns the recommendation, lines, total, expected state of health after the repair, share of cells replaced and validity. Changes nothing and books nothing.",
       effect: "read",
       availability: "bridge",
       callerOrigins: BridgeActions.EVERY_SITE,

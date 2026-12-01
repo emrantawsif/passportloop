@@ -1,25 +1,18 @@
 // Mounts Tidewheel's passport assistant in the page. Adapted from the agentify-website
-// skill's site.js template (Apache 2.0). Tidewheel's own page has no irreversible
-// actions, so DIALOGS is empty; the owner's share runs in Tidewheel's own window instead.
+// skill's site.js template (Apache 2.0). The page has no irreversible actions, so it adds
+// no confirmation dialog of its own. The owner's share runs in bridge/health-window.js.
 /**
  * Boots the browser runtime in the page's assistant section.
  *
  * It points the runtime at this folder, so the manifest, network and actions load from
- * the same place as the page. Before each irreversible action, it shows its own
- * confirmation dialog, written for the visitor.
+ * the same place as the page. It keeps keyboard focus in the chat after the runtime's
+ * dialogs and consent cards.
  */
 export class AssistantMount {
   /**
    * The first chat message once the visitor has a key: what the assistant can do here.
    */
-  static GREETING = "Hi! I can explain any Tidewheel battery passport: its public facts, what the locked parts are and who may open them. Try a passport id such as TW-LMT-000123.";
-
-  /**
-   * The confirmation dialog's words for each irreversible action. Name each button after
-   * what it does, so that "Cancel" never has two meanings. With no irreversible action,
-   * leave this empty.
-   */
-  static DIALOGS = {};
+  static GREETING = "I can explain any Tidewheel battery passport: its public facts, its locked parts and who may open them. Ask about a passport ID such as TW-LMT-000123.";
 
   /**
    * Boot the runtime and report the result in the status line.
@@ -43,11 +36,11 @@ export class AssistantMount {
       booted.engine.onConsent = AssistantMount.consent;
       // Without a key the chat cannot answer yet. This is the same test as the
       // runtime's "API key required" badge in runtime/ui.js.
-      const needsKey = !booted.engine.mockLLM
+      const needsKey = !booted.engine.mockLLM && !booted.engine.publisherFundedLLM
         && (!booted.engine.byokKey || booted.engine.byokKey === "demo");
       status.textContent = needsKey
-        ? "Assistant needs your AI provider key. Add it in AI model settings below."
-        : "Assistant connected to this page.";
+        ? "The assistant needs an AI provider key. Add one in AI model settings below the chat."
+        : "The assistant is ready.";
       if (!needsKey) {
         AssistantMount.greet();
       }
@@ -72,43 +65,13 @@ export class AssistantMount {
   }
 
   /**
-   * Ask the visitor to confirm actions before they run. One of this page's actions listed
-   * in DIALOGS gets this page's dialog. Anything else, such as a partner site's action,
-   * gets the runtime's own dialog.
+   * Confirm actions with the runtime's own dialog, then put focus back in the chat.
    *
-   * :param items: The actions waiting for confirmation, each with action, origin, effect
-   *   and arguments.
+   * :param items: The actions waiting for confirmation.
    * :return: True when the visitor confirms.
-   * :raises Error: The site's reason, when its own check refuses the action, or when a
-   *   chat form bundles one of this page's DIALOGS actions with other actions.
    */
   static async review(items) {
-    let confirmed = false;
-    const pageOrigin = new URL(document.URL).origin;
-    // This page's dialog shows one action with its details and runs the site's own check.
-    // A chat form that bundles such an action with others would skip both, so nothing
-    // runs.
-    if (items.length > 1) {
-      for (const item of items) {
-        if (item.origin === pageOrigin && Object.hasOwn(AssistantMount.DIALOGS, item.action)) {
-          throw new Error(`Nothing ran. "${AssistantMount.DIALOGS[item.action].confirm}" needs its own confirmation, so ask the assistant to do that on its own.`);
-        }
-      }
-    }
-    // A partner's action can have the same name as one of this page's. It gets the
-    // runtime's dialog, which names the partner's origin, and this page's check never runs.
-    const own = items.length === 1 && items[0].origin === pageOrigin;
-    if (own && Object.hasOwn(AssistantMount.DIALOGS, items[0].action)) {
-      const content = AssistantMount.dialogContent(items[0]);
-      if (content.refusal) {
-        // A dialog would offer a button that cannot work. The runtime runs nothing
-        // and gives the agent this reason as an "Error from tool" message.
-        throw new Error(content.refusal);
-      }
-      confirmed = await new Promise(AssistantMount.openDialog.bind(null, content));
-    } else {
-      confirmed = await AssistantMount.defaultReview(items);
-    }
+    const confirmed = await AssistantMount.defaultReview(items);
     AssistantMount.keepFocusInChat();
     return confirmed;
   }
@@ -157,113 +120,6 @@ export class AssistantMount {
   }
 
   /**
-   * Work out what the dialog says for one action: its words from DIALOGS, the readable
-   * details and the exact call. This is plain data, so tests can check it.
-   *
-   * :param item: An action waiting for confirmation, with action, origin, effect and
-   *   arguments.
-   * :return: The title, sentence, button labels, details, exact call text and the
-   *   site's refusal, if any.
-   */
-  static dialogContent(item) {
-    let details = {};
-    try {
-      details = AssistantMount.reviewDetails(item.action, item.arguments) || {};
-    } catch (error) {
-      // The dialog then opens the exact call, and the visitor decides.
-      console.error("Could not add details to the confirmation dialog", error);
-    }
-    return {
-      ...AssistantMount.DIALOGS[item.action],
-      details: details,
-      refusal: details.refusal,
-      exact: `${item.action} on ${item.origin} (${item.effect})\n${JSON.stringify(item.arguments, null, 2)}`,
-    };
-  }
-
-  /**
-   * Give the readable details of one irreversible action, such as items, total, name,
-   * email and what undoing it would cost, from the page's own read-only operations, so
-   * no rule is copied here. When the operation's own check refuses the call, return
-   * {refusal: reason}, and review() opens no dialog.
-   *
-   * :param action: The action name.
-   * :param args: The action's arguments.
-   * :return: Details by label, {refusal: reason}, or {} when the action has none.
-   */
-  static reviewDetails(action, args) {
-    // Tidewheel's page has no irreversible actions of its own. A partner's action gets the
-    // runtime's own dialog, which names the partner.
-    return {};
-  }
-
-  /**
-   * Open the confirmation dialog: a question, a plain sentence, the readable details,
-   * the exact call under "Technical details", and two buttons.
-   *
-   * :param content: What the dialog says, from dialogContent().
-   * :param resolve: Receives true when the visitor confirms, and false otherwise.
-   */
-  static openDialog(content, resolve) {
-    const dialog = document.createElement("dialog");
-    dialog.className = "assistant-review";
-    dialog.setAttribute("aria-labelledby", "assistant-review-title");
-    const heading = document.createElement("h2");
-    heading.id = "assistant-review-title";
-    heading.textContent = content.title;
-    // Start on the heading, which Enter cannot activate, so a stray Enter confirms nothing.
-    heading.tabIndex = -1;
-    heading.autofocus = true;
-    const sentence = document.createElement("p");
-    sentence.textContent = content.sentence;
-    dialog.append(heading, sentence);
-    const exact = document.createElement("details");
-    const exactLabel = document.createElement("summary");
-    exactLabel.textContent = "Technical details";
-    const exactText = document.createElement("pre");
-    exactText.textContent = content.exact;
-    exact.append(exactLabel, exactText);
-    const entries = Object.entries(content.details);
-    if (entries.length) {
-      const list = document.createElement("dl");
-      for (const [label, value] of entries) {
-        const term = document.createElement("dt");
-        term.textContent = label;
-        const description = document.createElement("dd");
-        description.textContent = String(value);
-        list.append(term, description);
-      }
-      dialog.append(list);
-    } else {
-      // Without readable details, open the exact call, so the visitor still sees it.
-      exact.open = true;
-    }
-    const confirmButton = document.createElement("button");
-    confirmButton.textContent = content.confirm;
-    confirmButton.addEventListener("click", dialog.close.bind(dialog, "confirm"));
-    const declineButton = document.createElement("button");
-    declineButton.className = "assistant-decline";
-    declineButton.textContent = content.decline;
-    declineButton.addEventListener("click", dialog.close.bind(dialog, "decline"));
-    // Escape also closes the dialog, without "confirm".
-    dialog.addEventListener("close", AssistantMount.finishDialog.bind(null, dialog, resolve));
-    dialog.append(exact, confirmButton, declineButton);
-    document.body.append(dialog);
-    dialog.showModal();
-  }
-
-  /**
-   * Remove the closed dialog and report the visitor's choice.
-   *
-   * :param dialog: The dialog that just closed.
-   * :param resolve: Receives true when the visitor pressed the confirm button.
-   */
-  static finishDialog(dialog, resolve) {
-    dialog.remove();
-    resolve(dialog.returnValue === "confirm");
-  }
-
-  /**
    * Put focus back in the chat input when a dialog or the consent card left it on the
    * page body. A chat form disables its controls when it is sent, so focus can fall to
    * the body, and the next Tab would start at the top of the page.
@@ -275,7 +131,7 @@ export class AssistantMount {
   }
 }
 
-// Boot only in a browser. Node tests import this file to check the dialog's words.
+// Boot only in a browser.
 if (typeof window !== "undefined") {
   await AssistantMount.start();
 }

@@ -1,13 +1,15 @@
-// Tidewheel's passport service: the only place the restricted passport data lives.
+// Tidewheel's passport service, which releases restricted passport data.
 //
-// POST /api/health  The owner unlocks one battery's individual data (Annex XIII point 4)
-//                   with the code on their purchase card, for a recipient site and a
-//                   purpose they confirmed on Tidewheel's own page or window.
-// POST /mcp         An MCP server (JSON-RPC over HTTP) with get_repair_dossier. It releases
-//                   the battery-model data for persons with a legitimate interest
-//                   (Annex XIII point 2) only to a registered operator: the request must
-//                   carry a short-lived token signed by the operator's own server, as a
-//                   private header the model never sees.
+// POST /api/health      The owner unlocks one battery's individual data (Annex XIII point 4)
+//                       with its owner code, for a recipient site and a purpose they chose
+//                       on Tidewheel's own page or window.
+// POST /mcp             An MCP server (JSON-RPC over HTTP) with one tool, get_repair_dossier.
+//                       It releases the battery-model data for persons with a legitimate
+//                       interest (Annex XIII point 2) to registered operators only. A dossier
+//                       request must carry a short-lived token, signed by the operator's own
+//                       server, in the Authorization header. The model never sees that token.
+// GET  /api/access-log  The last 20 records of this instance's hash-chained access log, and
+//                       whether the chain verifies.
 //
 // The same code runs in the local dev server (tools/serve_all.mjs) and in Cloudflare Pages
 // Functions (functions/). It needs env.SIGNING_KEY_JWK, Tidewheel's private key.
@@ -40,15 +42,42 @@ export class PassportService {
   static trustListCache = { fetchedAt: 0, result: null };
 
   /**
-   * Failed owner-code attempts per battery, in this instance. A real service keeps them in
-   * a shared store; this slows down guessing in the demo.
+   * Wrong owner codes per battery and client IP address in this instance, as
+   * {count, lockedUntil}, keyed "<passport id>|<address>". A real service keeps them in a
+   * shared store.
    */
   static failedOwnerAttempts = new Map();
 
   /**
-   * The access log of this instance, hash-chained.
+   * How many battery and address pairs failedOwnerAttempts holds before it is emptied.
+   */
+  static MAX_TRACKED_CLIENTS = 1000;
+
+  /**
+   * Wrong owner codes allowed for one battery from one address before that address is locked out of it.
+   */
+  static OWNER_CODE_ATTEMPTS = 5;
+
+  /**
+   * How long a battery stays locked for that address after too many wrong codes, in milliseconds.
+   */
+  static OWNER_CODE_LOCK_MS = 10 * 60 * 1000;
+
+  /**
+   * The newest records of this instance's hash-chained access log, oldest first.
    */
   static accessLog = [];
+
+  /**
+   * The previous_hash of the oldest record kept, so the log still verifies after old
+   * records are dropped.
+   */
+  static accessLogStart = AccessLog.GENESIS;
+
+  /**
+   * How many access-log records this instance keeps.
+   */
+  static ACCESS_LOG_LIMIT = 500;
 
   /**
    * Route a request.
@@ -65,8 +94,17 @@ export class PassportService {
     if (url.pathname === "/api/health" && request.method === "POST") {
       return PassportService.handleHealth(request, env);
     }
-    if (url.pathname === "/api/access-log" && request.method === "GET") {
-      return PassportService.json({ records: PassportService.accessLog.slice(-20), verified: await AccessLog.verifyChain(PassportService.accessLog) });
+    if (url.pathname === "/api/access-log" && (request.method === "GET" || request.method === "HEAD")) {
+      // Check a copy, because other requests can add and drop records while the check runs.
+      const records = PassportService.accessLog.slice();
+      const verified = await AccessLog.verifyChain(records, PassportService.accessLogStart);
+      return PassportService.json({ records: records.slice(-20), verified: verified });
+    }
+    if (url.pathname === "/api/health") {
+      return PassportService.json({ ok: false, reason: "Use POST for /api/health." }, 405, { Allow: "POST" });
+    }
+    if (url.pathname === "/api/access-log") {
+      return PassportService.json({ ok: false, reason: "Use GET for /api/access-log." }, 405, { Allow: "GET, HEAD" });
     }
     return PassportService.json({ ok: false, reason: "Not found." }, 404);
   }
@@ -83,37 +121,55 @@ export class PassportService {
     if (requestOrigin && requestOrigin !== serverConfig.origin) {
       return PassportService.json({ ok: false, reason: "Owners unlock battery data on Tidewheel's own page or window only." }, 403);
     }
-    let body;
-    try {
-      body = await request.json();
-    } catch {
-      return PassportService.json({ ok: false, reason: "The request is not JSON." }, 400);
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return PassportService.json({ ok: false, reason: "The request is not a JSON object." }, 400);
     }
-    const battery = restrictedData.batteries[body.passport_id];
+    const battery = PassportService.battery(body.passport_id);
     if (!battery) {
-      return PassportService.json({ ok: false, reason: `There is no Tidewheel battery passport ${body.passport_id}.` }, 404);
+      const reason = typeof body.passport_id === "string" ? `There is no Tidewheel battery passport ${body.passport_id.slice(0, 40)}.` : "Give the battery's passport id, such as TW-LMT-000123.";
+      return PassportService.json({ ok: false, reason: reason }, 404);
     }
-    if (!PassportPolicy.INDIVIDUAL_PURPOSES[body.purpose]) {
+    if (typeof body.purpose !== "string" || !PassportPolicy.INDIVIDUAL_PURPOSES[body.purpose]) {
       return PassportService.json({ ok: false, reason: `Choose one of the purposes the regulation names: ${Object.keys(PassportPolicy.INDIVIDUAL_PURPOSES).join(", ")}.` }, 400);
     }
-    let recipientOrigin;
+    let recipientOrigin = null;
     try {
-      recipientOrigin = new URL(body.recipient_origin).origin;
+      const recipientUrl = new URL(body.recipient_origin);
+      // A host name has at most 253 characters, so a longer origin is not a real site.
+      if ((recipientUrl.protocol === "https:" || recipientUrl.protocol === "http:") && recipientUrl.origin.length <= 300) {
+        recipientOrigin = recipientUrl.origin;
+      }
     } catch {
-      return PassportService.json({ ok: false, reason: "The recipient site is missing." }, 400);
+      // Not a URL, so recipientOrigin stays null and is refused below.
     }
-    const attempts = PassportService.failedOwnerAttempts.get(body.passport_id) || 0;
-    if (attempts >= 5) {
-      return PassportService.json({ ok: false, reason: "Too many wrong codes for this battery. Try again later." }, 429);
+    if (!recipientOrigin) {
+      return PassportService.json({ ok: false, reason: "The recipient site is missing or is not an http or https address." }, 400);
     }
-    const typedCode = String(body.owner_code || "").toUpperCase().replace(/\s+/g, "");
+    // Cloudflare sets CF-Connecting-IP to the visitor's address. The local dev server has
+    // none, so all local requests share one count per battery.
+    const attemptsKey = `${body.passport_id}|${request.headers.get("CF-Connecting-IP") || "local"}`;
+    const attempts = PassportService.failedOwnerAttempts.get(attemptsKey) || { count: 0, lockedUntil: 0 };
+    if (Date.now() < attempts.lockedUntil) {
+      const minutesLeft = Math.ceil((attempts.lockedUntil - Date.now()) / 60000);
+      return PassportService.json({ ok: false, reason: `Too many wrong codes for this battery. Try again in ${minutesLeft} ${minutesLeft === 1 ? "minute" : "minutes"}.` }, 429);
+    }
+    const typedCode = PassportPolicy.normaliseOwnerCode(body.owner_code || "");
     const typedHash = await PassportCrypto.sha256Hex(`${battery.owner_code_salt}:${typedCode}`);
     if (!PassportService.sameText(typedHash, battery.owner_code_sha256)) {
-      PassportService.failedOwnerAttempts.set(body.passport_id, attempts + 1);
+      const failedCount = attempts.count + 1;
+      const lockNow = failedCount >= PassportService.OWNER_CODE_ATTEMPTS;
+      if (!PassportService.failedOwnerAttempts.has(attemptsKey) && PassportService.failedOwnerAttempts.size >= PassportService.MAX_TRACKED_CLIENTS) {
+        PassportService.failedOwnerAttempts.clear();
+      }
+      PassportService.failedOwnerAttempts.set(attemptsKey, {
+        count: lockNow ? 0 : failedCount,
+        lockedUntil: lockNow ? Date.now() + PassportService.OWNER_CODE_LOCK_MS : 0,
+      });
       await PassportService.logEntry({ event: "refused", tier: "individual", passport_id: body.passport_id, recipient: recipientOrigin, reason: "wrong owner code" });
       return PassportService.json({ ok: false, field: "owner_code", reason: "That owner code does not match this battery. It is on the card that came with the battery." }, 403);
     }
-    PassportService.failedOwnerAttempts.delete(body.passport_id);
+    PassportService.failedOwnerAttempts.delete(attemptsKey);
     const now = new Date();
     const ownerConsent = {
       passport_id: body.passport_id,
@@ -129,7 +185,10 @@ export class PassportService {
       { verifiedList: null, ownerConsent: ownerConsent },
       { source: PassportService.SOURCE, now: now },
     );
-    return PassportService.signedReleaseResponse(released, env);
+    if (!released.ok) {
+      return PassportService.json(released, 403);
+    }
+    return PassportService.json(await PassportService.signAndLog(released, env));
   }
 
   /**
@@ -153,6 +212,9 @@ export class PassportService {
     } catch {
       return PassportService.json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }, 400, corsHeaders);
     }
+    if (!message || typeof message !== "object" || Array.isArray(message)) {
+      return PassportService.json({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "Invalid Request. Send one JSON-RPC message as a JSON object." } }, 400, corsHeaders);
+    }
     if (message.id === undefined || message.id === null) {
       return new Response(null, { status: 202, headers: corsHeaders });
     }
@@ -168,7 +230,13 @@ export class PassportService {
     if (message.method === "tools/list") {
       return reply({ tools: [PassportService.dossierToolDefinition()] });
     }
-    if (message.method === "tools/call" && message.params?.name === "get_repair_dossier") {
+    if (message.method === "ping") {
+      return reply({});
+    }
+    if (message.method === "tools/call") {
+      if (message.params?.name !== "get_repair_dossier") {
+        return PassportService.json({ jsonrpc: "2.0", id: message.id, error: { code: -32602, message: "Unknown tool. This server has one tool, get_repair_dossier." } }, 200, corsHeaders);
+      }
       const outcome = await PassportService.repairDossier(request, message.params.arguments || {}, env);
       return reply({ content: [{ type: "text", text: JSON.stringify(outcome) }], isError: !outcome.ok });
     }
@@ -206,9 +274,12 @@ export class PassportService {
    * :return: A promise of the released block or the refusal, as plain data.
    */
   static async repairDossier(request, args, env) {
-    const battery = restrictedData.batteries[args.passport_id];
+    const battery = PassportService.battery(args.passport_id);
     if (!battery) {
-      return { ok: false, reason: `There is no Tidewheel battery passport ${args.passport_id}.` };
+      return { ok: false, reason: typeof args.passport_id === "string" ? `There is no Tidewheel battery passport ${args.passport_id.slice(0, 40)}.` : "Give the battery's passport id, such as TW-LMT-000123." };
+    }
+    if (typeof args.purpose !== "string" || !PassportPolicy.MODEL_PURPOSES[args.purpose]) {
+      return { ok: false, reason: `Choose one of the purposes the regulation names: ${Object.keys(PassportPolicy.MODEL_PURPOSES).join(", ")}.` };
     }
     const trustListResult = await PassportService.verifiedTrustList();
     if (!trustListResult.ok) {
@@ -216,7 +287,7 @@ export class PassportService {
       return { ok: false, reason: trustListResult.reason };
     }
     const authorization = request.headers.get("Authorization") || "";
-    const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : null;
+    const token = /^Bearer\s+(\S+)$/i.exec(authorization)?.[1] || null;
     const tokenResult = await OperatorToken.verify(token, trustListResult.list, {
       audience: serverConfig.origin,
       now: new Date(),
@@ -224,24 +295,30 @@ export class PassportService {
     });
     if (!tokenResult.ok) {
       await PassportService.logEntry({ event: "refused", tier: "legitimate_interest_model", passport_id: args.passport_id, reason: tokenResult.reason });
-      return { ok: false, reason: `${tokenResult.reason} The repair dossier is only for registered operators, requested from their own signed-in site.` };
+      return { ok: false, reason: `${tokenResult.reason} Only a registered operator's staff can get the repair dossier, by signing in and asking on the operator's own site.` };
     }
-    if (!Array.isArray(tokenResult.claims.purposes) || !tokenResult.claims.purposes.includes(args.purpose)) {
-      return { ok: false, reason: `The operator's token does not cover the purpose "${args.purpose}".` };
+    const claims = tokenResult.claims;
+    let tokenProblem = null;
+    if (claims.scope !== "legitimate_interest_model") {
+      tokenProblem = "The operator's token is not for battery-model data.";
+    } else if (!Array.isArray(claims.purposes) || !claims.purposes.includes(args.purpose)) {
+      tokenProblem = `The operator's token does not cover the purpose "${args.purpose}" for battery-model data.`;
+    }
+    if (tokenProblem) {
+      await PassportService.logEntry({ event: "refused", tier: "legitimate_interest_model", passport_id: args.passport_id, caller: claims.iss, reason: tokenProblem });
+      return { ok: false, reason: tokenProblem };
     }
     const released = await AccessGate.release(
       PassportService.passportRecord(args.passport_id),
-      { tier: "legitimate_interest_model", purpose: args.purpose, callerOrigin: tokenResult.claims.iss, passportId: args.passport_id },
+      { tier: "legitimate_interest_model", purpose: args.purpose, callerOrigin: claims.iss, passportId: args.passport_id },
       { verifiedList: trustListResult.list, ownerConsent: null },
       { source: PassportService.SOURCE, now: new Date() },
     );
     if (!released.ok) {
-      await PassportService.logEntry({ event: "refused", tier: "legitimate_interest_model", passport_id: args.passport_id, caller: tokenResult.claims.iss, reason: released.reason });
+      await PassportService.logEntry({ event: "refused", tier: "legitimate_interest_model", passport_id: args.passport_id, caller: claims.iss, reason: released.reason });
       return released;
     }
-    const signedRelease = await PassportService.signRelease(released, env);
-    await PassportService.logEntry({ event: "released", tier: released.tier, passport_id: args.passport_id, receipt_id: released.facts.receipt_id, released_to: released.facts.released_to, purpose: released.facts.purpose, sha256: released.facts.sha256 });
-    return signedRelease;
+    return PassportService.signAndLog(released, env);
   }
 
   /**
@@ -259,7 +336,13 @@ export class PassportService {
       if (!response.ok) {
         return { ok: false, reason: `The registry's trust list could not be fetched (HTTP ${response.status}), so restricted data stays closed.` };
       }
-      const signedList = await response.json();
+      const listText = await response.text();
+      let signedList;
+      try {
+        signedList = JSON.parse(listText);
+      } catch {
+        return { ok: false, reason: "The registry's trust list is not valid JSON, so restricted data stays closed." };
+      }
       const result = await TrustList.verify(signedList, serverConfig.registry_public_jwk, new Date());
       PassportService.trustListCache = { fetchedAt: Date.now(), signedList: signedList, result: result };
       return result;
@@ -275,7 +358,7 @@ export class PassportService {
    * :return: The record.
    */
   static passportRecord(passportId) {
-    const battery = restrictedData.batteries[passportId];
+    const battery = PassportService.battery(passportId);
     const model = restrictedData.models[battery.model];
     return {
       passport_id: passportId,
@@ -289,19 +372,27 @@ export class PassportService {
   }
 
   /**
-   * Sign a release with Tidewheel's key and log it, or pass a refusal through.
+   * Find one battery's server-side record by its exact passport id.
    *
-   * :param released: The access gate's result.
-   * :param env: The environment.
-   * :return: A promise of the Response.
+   * :param passportId: The passport id.
+   * :return: The record, or null. Names such as "constructor" are never passport ids.
    */
-  static async signedReleaseResponse(released, env) {
-    if (!released.ok) {
-      return PassportService.json(released, 403);
-    }
+  static battery(passportId) {
+    return typeof passportId === "string" && Object.hasOwn(restrictedData.batteries, passportId) ? restrictedData.batteries[passportId] : null;
+  }
+
+  /**
+   * Sign a successful release with Tidewheel's key and add it to the access log.
+   *
+   * :param released: A successful release from the access gate.
+   * :param env: The environment, with SIGNING_KEY_JWK.
+   * :return: A promise of the signed release.
+   */
+  static async signAndLog(released, env) {
     const signedRelease = await PassportService.signRelease(released, env);
-    await PassportService.logEntry({ event: "released", tier: released.tier, passport_id: released.facts.passport_id, receipt_id: released.facts.receipt_id, released_to: released.facts.released_to, purpose: released.facts.purpose, sha256: released.facts.sha256 });
-    return PassportService.json(signedRelease);
+    const facts = released.facts;
+    await PassportService.logEntry({ event: "released", tier: released.tier, passport_id: facts.passport_id, receipt_id: facts.receipt_id, released_to: facts.released_to, purpose: facts.purpose, sha256: facts.sha256 });
+    return signedRelease;
   }
 
   /**
@@ -320,37 +411,43 @@ export class PassportService {
   /**
    * Read Tidewheel's private signing key from the environment.
    *
-   * A secret set through a Windows pipe can start with a byte-order mark, so it is removed.
+   * trim() also removes the byte-order mark that a secret set through a Windows pipe can
+   * start with.
    *
    * :param env: The environment, with SIGNING_KEY_JWK.
    * :return: The private JWK.
-   * :raises Error: When the key is not set.
+   * :raises Error: When the key is not set or is not JSON. The message never quotes the key.
    */
   static signingKey(env) {
-    const keyText = String(env.SIGNING_KEY_JWK || "").replace(/^﻿/, "").trim();
+    const keyText = String(env.SIGNING_KEY_JWK || "").trim();
     if (!keyText) {
       throw new Error("SIGNING_KEY_JWK is not set for this deployment.");
     }
-    return JSON.parse(keyText);
+    try {
+      return JSON.parse(keyText);
+    } catch {
+      throw new Error("SIGNING_KEY_JWK is not valid JSON.");
+    }
   }
 
   /**
-   * Append to the hash-chained access log.
+   * Append to the hash-chained access log, and drop the oldest records past ACCESS_LOG_LIMIT.
    *
    * :param entry: The entry, with no personal data.
    * :return: A promise that resolves when it is added.
    */
   static async logEntry(entry) {
-    const record = await AccessLog.nextRecord(PassportService.accessLog, { ...entry, at: new Date().toISOString() });
-    PassportService.accessLog.push(record);
-    if (PassportService.accessLog.length > 500) {
-      PassportService.accessLog.splice(0, PassportService.accessLog.length - 500);
+    await AccessLog.append(PassportService.accessLog, { ...entry, at: new Date().toISOString() });
+    const excess = PassportService.accessLog.length - PassportService.ACCESS_LOG_LIMIT;
+    if (excess > 0) {
+      PassportService.accessLog.splice(0, excess);
+      PassportService.accessLogStart = PassportService.accessLog[0].previous_hash;
     }
   }
 
   /**
-   * CORS headers for the MCP endpoint, which any operator site's browser may call.
-   * The token, not the origin, decides what is released.
+   * CORS headers for the MCP endpoint, which pages on any site may call. What is released
+   * depends on the operator token, whose issuer must match the request's Origin header.
    *
    * :param request: The request.
    * :return: The headers.
@@ -411,7 +508,10 @@ export async function handleRequest(request, env) {
   try {
     return await PassportService.handle(request, env);
   } catch (error) {
-    // Fail closed with a readable reason; never echo the request or any secret.
-    return PassportService.json({ ok: false, reason: `The passport service failed: ${error?.name || "Error"}: ${String(error?.message || error).slice(0, 200)}` }, 500);
+    // The details go to the server log only. An error message can quote the request body
+    // or part of a malformed secret.
+    console.error("Tidewheel passport service:", error);
+    const corsHeaders = new URL(request.url).pathname === "/mcp" ? PassportService.mcpCorsHeaders(request) : {};
+    return PassportService.json({ ok: false, reason: "The passport service failed. Nothing was released." }, 500, corsHeaders);
   }
 }

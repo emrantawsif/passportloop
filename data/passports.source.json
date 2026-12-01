@@ -1,9 +1,9 @@
 {
-  "_note": "Fictional demo data for PassportLoop. tools/build_data.mjs splits it: the public tier goes into the maker's static site; the restricted tiers and the owner-code hashes go only into the maker's server function. Owner codes are listed in the README so judges can try the owner flow.",
+  "_note": "Fictional demo data for PassportLoop. tools/build_all.mjs splits it. The public tier goes into the maker's static site, and the restricted tiers and the owner-code hashes go only into the maker's server. The owner codes are also in the README so that judges can try the owner flow.",
   "as_of": "2026-11-28",
   "manufacturer": {
-    "name": "Tidewheel Bikes (fictional)",
-    "address": "12 Harbour Road, Marrow Point (fictional town)",
+    "name": "Tidewheel Bikes",
+    "address": "12 Harbour Road, Marrow Point",
     "contact": "passport@tidewheel.example"
   },
   "models": {
@@ -11,15 +11,15 @@
       "list_price_eur": 649,
       "public": {
         "general": {
-          "manufacturer": "Tidewheel Bikes (fictional), 12 Harbour Road, Marrow Point",
+          "manufacturer": "Tidewheel Bikes, 12 Harbour Road, Marrow Point",
           "battery_category": "LMT battery (light means of transport: e-bike)",
           "model": "Tidewheel Coastline 500",
-          "place_of_manufacture": "Tidewheel pack plant, Marrow Point (fictional)",
+          "place_of_manufacture": "Tidewheel pack plant, Marrow Point",
           "weight_kg": 2.9,
           "capacity": "14.0 Ah / 504 Wh",
           "chemistry": "Lithium-ion, NMC 811 cathode, graphite anode",
           "hazardous_substances": ["lithium hexafluorophosphate (electrolyte salt)", "organic carbonate solvents", "nickel manganese cobalt oxide (cathode)"],
-          "usable_extinguishing_agent": "Large amounts of water to cool the pack; lithium-ion fire extinguisher (AVD) for early fires",
+          "usable_extinguishing_agent": "Large amounts of water to cool the pack; a lithium-ion fire extinguisher (aqueous vermiculite dispersion, AVD) for early fires",
           "critical_raw_materials_over_0_1_pct": ["cobalt", "lithium", "nickel", "manganese", "natural graphite"]
         },
         "material_composition": {
@@ -30,25 +30,25 @@
         "carbon_footprint": {
           "total_kg_co2e": 41,
           "per_kwh_kg_co2e": 81,
-          "study": "Tidewheel carbon footprint study CL500-2023 (fictional)"
+          "study": "Tidewheel carbon footprint study CL500-2023"
         },
         "responsible_sourcing": {
-          "due_diligence_report": "Tidewheel battery due diligence report 2025 (fictional)"
+          "due_diligence_report": "Tidewheel battery due diligence report 2025"
         },
         "recycled_content": { "cobalt_pct": 16, "lithium_pct": 6, "nickel_pct": 6, "lead_pct": 0 },
         "renewable_content_share_pct": 3,
         "rated_capacity_ah": 14.0,
         "voltage": { "min_v": 30.0, "nominal_v": 36.0, "max_v": 42.0, "temperature_range_c": "-10 to 45 (discharge), 0 to 45 (charge)" },
         "original_power_capability": { "continuous_w": 720, "peak_w": 1080, "peak_limit": "10 s", "temperature_range_c": "-10 to 45" },
-        "expected_lifetime": { "cycles": 800, "reference_test": "TP-CL-01 (fictional): 0.5C charge and discharge at 25 C, full depth, to 80 % capacity" },
+        "expected_lifetime": { "cycles": 800, "reference_test": "TP-CL-01: full charge and discharge cycles at 25 °C until capacity falls to 80 %" },
         "capacity_threshold_for_exhaustion": null,
-        "storage_temperature_range_c": { "min": -20, "max": 35, "reference_test": "TP-ST-02 (fictional)" },
+        "storage_temperature_range_c": { "min": -20, "max": 35, "reference_test": "TP-ST-02" },
         "commercial_warranty_calendar_life_months": 24,
         "round_trip_efficiency_pct": { "initial": 94, "at_50_pct_cycle_life": 91 },
         "internal_resistance_mohm": { "cell": 28, "pack": 180 },
         "c_rate_of_cycle_life_test": "0.5C",
         "markings": ["separate collection symbol (crossed-out wheeled bin)", "CE marking", "capacity 504 Wh", "QR code to this passport"],
-        "eu_declaration_of_conformity": "TW-DoC-2023-CL500 (fictional)",
+        "eu_declaration_of_conformity": "TW-DoC-2023-CL500",
         "waste_prevention_and_management": "Do not put in household waste. Return it free of charge to any Tidewheel dealer or a municipal collection point. Waste batteries are collected separately so their materials can be recycled; keep the terminals taped and the pack dry until it is handed in."
       },
       "legitimate_interest_model": {
@@ -67,11 +67,11 @@
           { "component": "housing set", "part_number": "TW-HSG-CL500" }
         ],
         "spare_part_sources": [
-          { "name": "Tidewheel Parts Desk (fictional)", "contact": "parts@tidewheel.example" },
-          { "name": "Marrow Point Cell Supply (fictional)", "contact": "orders@cellsupply.example" }
+          { "name": "Tidewheel Parts Desk", "contact": "parts@tidewheel.example" },
+          { "name": "Marrow Point Cell Supply", "contact": "orders@cellsupply.example" }
         ],
         "dismantling": {
-          "exploded_diagram": "diagrams/coastline-500-exploded.svg",
+          "exploded_diagram": "Not included in this demo",
           "disassembly_sequence": [
             "Discharge to storage voltage (about 3.6 V per cell) and remove the pack from the bike.",
             "Remove the six Torx T20 screws on the end cap.",
@@ -93,7 +93,7 @@
             "Disconnect the balance lead first and reconnect it last."
           ],
           "cell_count": 40,
-          "cell_layout": "10S4P: two rows of 20 cells; series groups 1 to 10 counted from the connector end"
+          "cell_layout": "10S4P: two rows of 20 cells, wired as 10 cell groups of 4 parallel cells, numbered 1 to 10 from the connector end"
         },
         "safety_measures": [
           "Work at storage voltage on a fire-safe tray.",
@@ -104,9 +104,9 @@
       },
       "authority": {
         "test_reports": [
-          { "id": "TR-2023-CL500-UN383", "title": "UN 38.3 transport tests", "lab": "Marrow Point Test Lab (fictional)", "date": "2023-02-14", "result": "pass" },
-          { "id": "TR-2023-CL500-SAF", "title": "LMT battery safety tests", "lab": "Marrow Point Test Lab (fictional)", "date": "2023-03-02", "result": "pass" },
-          { "id": "TR-2023-CL500-CYC", "title": "Cycle-life test TP-CL-01", "lab": "Tidewheel lab (fictional)", "date": "2023-03-30", "result": "812 cycles to 80 % capacity" }
+          { "id": "TR-2023-CL500-UN383", "title": "UN 38.3 transport tests", "lab": "Marrow Point Test Lab", "date": "2023-02-14", "result": "pass" },
+          { "id": "TR-2023-CL500-SAF", "title": "LMT battery safety tests", "lab": "Marrow Point Test Lab", "date": "2023-03-02", "result": "pass" },
+          { "id": "TR-2023-CL500-CYC", "title": "Cycle-life test TP-CL-01", "lab": "Tidewheel lab", "date": "2023-03-30", "result": "812 cycles to 80 % capacity" }
         ]
       }
     },
@@ -114,15 +114,15 @@
       "list_price_eur": 749,
       "public": {
         "general": {
-          "manufacturer": "Tidewheel Bikes (fictional), 12 Harbour Road, Marrow Point",
+          "manufacturer": "Tidewheel Bikes, 12 Harbour Road, Marrow Point",
           "battery_category": "LMT battery (light means of transport: e-bike)",
           "model": "Tidewheel Harbour 625",
-          "place_of_manufacture": "Tidewheel pack plant, Marrow Point (fictional)",
+          "place_of_manufacture": "Tidewheel pack plant, Marrow Point",
           "weight_kg": 3.4,
           "capacity": "17.4 Ah / 626 Wh",
           "chemistry": "Lithium-ion, NMC 811 cathode, graphite anode",
           "hazardous_substances": ["lithium hexafluorophosphate (electrolyte salt)", "organic carbonate solvents", "nickel manganese cobalt oxide (cathode)"],
-          "usable_extinguishing_agent": "Large amounts of water to cool the pack; lithium-ion fire extinguisher (AVD) for early fires",
+          "usable_extinguishing_agent": "Large amounts of water to cool the pack; a lithium-ion fire extinguisher (aqueous vermiculite dispersion, AVD) for early fires",
           "critical_raw_materials_over_0_1_pct": ["cobalt", "lithium", "nickel", "manganese", "natural graphite"]
         },
         "material_composition": {
@@ -133,25 +133,25 @@
         "carbon_footprint": {
           "total_kg_co2e": 49,
           "per_kwh_kg_co2e": 78,
-          "study": "Tidewheel carbon footprint study H625-2024 (fictional)"
+          "study": "Tidewheel carbon footprint study H625-2024"
         },
         "responsible_sourcing": {
-          "due_diligence_report": "Tidewheel battery due diligence report 2025 (fictional)"
+          "due_diligence_report": "Tidewheel battery due diligence report 2025"
         },
         "recycled_content": { "cobalt_pct": 16, "lithium_pct": 6, "nickel_pct": 6, "lead_pct": 0 },
         "renewable_content_share_pct": 4,
         "rated_capacity_ah": 17.4,
         "voltage": { "min_v": 30.0, "nominal_v": 36.0, "max_v": 42.0, "temperature_range_c": "-10 to 45 (discharge), 0 to 45 (charge)" },
         "original_power_capability": { "continuous_w": 900, "peak_w": 1260, "peak_limit": "10 s", "temperature_range_c": "-10 to 45" },
-        "expected_lifetime": { "cycles": 1000, "reference_test": "TP-CL-01 (fictional): 0.5C charge and discharge at 25 C, full depth, to 80 % capacity" },
+        "expected_lifetime": { "cycles": 1000, "reference_test": "TP-CL-01: full charge and discharge cycles at 25 °C until capacity falls to 80 %" },
         "capacity_threshold_for_exhaustion": null,
-        "storage_temperature_range_c": { "min": -20, "max": 35, "reference_test": "TP-ST-02 (fictional)" },
+        "storage_temperature_range_c": { "min": -20, "max": 35, "reference_test": "TP-ST-02" },
         "commercial_warranty_calendar_life_months": 36,
         "round_trip_efficiency_pct": { "initial": 95, "at_50_pct_cycle_life": 92 },
         "internal_resistance_mohm": { "cell": 22, "pack": 150 },
         "c_rate_of_cycle_life_test": "0.5C",
         "markings": ["separate collection symbol (crossed-out wheeled bin)", "CE marking", "capacity 626 Wh", "QR code to this passport"],
-        "eu_declaration_of_conformity": "TW-DoC-2024-H625 (fictional)",
+        "eu_declaration_of_conformity": "TW-DoC-2024-H625",
         "waste_prevention_and_management": "Do not put in household waste. Return it free of charge to any Tidewheel dealer or a municipal collection point. Waste batteries are collected separately so their materials can be recycled; keep the terminals taped and the pack dry until it is handed in."
       },
       "legitimate_interest_model": {
@@ -170,11 +170,11 @@
           { "component": "housing set", "part_number": "TW-HSG-H625" }
         ],
         "spare_part_sources": [
-          { "name": "Tidewheel Parts Desk (fictional)", "contact": "parts@tidewheel.example" },
-          { "name": "Marrow Point Cell Supply (fictional)", "contact": "orders@cellsupply.example" }
+          { "name": "Tidewheel Parts Desk", "contact": "parts@tidewheel.example" },
+          { "name": "Marrow Point Cell Supply", "contact": "orders@cellsupply.example" }
         ],
         "dismantling": {
-          "exploded_diagram": "diagrams/harbour-625-exploded.svg",
+          "exploded_diagram": "Not included in this demo",
           "disassembly_sequence": [
             "Discharge to storage voltage (about 3.6 V per cell) and remove the pack from the bike.",
             "Remove the eight Torx T20 screws on both end caps.",
@@ -196,7 +196,7 @@
             "Disconnect the balance lead first and reconnect it last."
           ],
           "cell_count": 40,
-          "cell_layout": "10S4P: one row of 40 cells in a staggered layout; series groups 1 to 10 counted from the connector end"
+          "cell_layout": "10S4P: two staggered rows of 20 cells, wired as 10 cell groups of 4 parallel cells, numbered 1 to 10 from the connector end"
         },
         "safety_measures": [
           "Work at storage voltage on a fire-safe tray.",
@@ -207,9 +207,9 @@
       },
       "authority": {
         "test_reports": [
-          { "id": "TR-2024-H625-UN383", "title": "UN 38.3 transport tests", "lab": "Marrow Point Test Lab (fictional)", "date": "2024-01-22", "result": "pass" },
-          { "id": "TR-2024-H625-SAF", "title": "LMT battery safety tests", "lab": "Marrow Point Test Lab (fictional)", "date": "2024-02-09", "result": "pass" },
-          { "id": "TR-2024-H625-CYC", "title": "Cycle-life test TP-CL-01", "lab": "Tidewheel lab (fictional)", "date": "2024-03-15", "result": "1,034 cycles to 80 % capacity" }
+          { "id": "TR-2024-H625-UN383", "title": "UN 38.3 transport tests", "lab": "Marrow Point Test Lab", "date": "2024-01-22", "result": "pass" },
+          { "id": "TR-2024-H625-SAF", "title": "LMT battery safety tests", "lab": "Marrow Point Test Lab", "date": "2024-02-09", "result": "pass" },
+          { "id": "TR-2024-H625-CYC", "title": "Cycle-life test TP-CL-01", "lab": "Tidewheel lab", "date": "2024-03-15", "result": "1,034 cycles to 80 % capacity" }
         ]
       }
     }
@@ -233,7 +233,7 @@
           "weakest_parallel_group": 7,
           "weakest_group_capacity_pct": 58,
           "measured_at": "2026-11-28T08:40:00Z",
-          "method": "BMS capacity estimate and pulse resistance test (fictional)"
+          "method": "BMS capacity estimate and pulse resistance test"
         },
         "status": "original",
         "usage": {
@@ -264,7 +264,7 @@
           "weakest_parallel_group": 2,
           "weakest_group_capacity_pct": 85,
           "measured_at": "2026-11-27T17:05:00Z",
-          "method": "BMS capacity estimate and pulse resistance test (fictional)"
+          "method": "BMS capacity estimate and pulse resistance test"
         },
         "status": "original",
         "usage": {
@@ -293,14 +293,14 @@
           "weakest_parallel_group": 3,
           "weakest_group_capacity_pct": 31,
           "measured_at": "2026-11-26T12:15:00Z",
-          "method": "BMS capacity estimate and pulse resistance test (fictional)"
+          "method": "BMS capacity estimate and pulse resistance test"
         },
         "status": "original",
         "usage": {
           "charge_discharge_cycles": 861,
           "negative_events": [
-            { "date": "2026-10-03", "type": "mechanical impact", "note": "Fell from a bike carrier; housing cracked near series group 3." },
-            { "date": "2026-10-04", "type": "temperature alarm", "note": "Cell group 3 reached 58 C while charging; the BMS stopped the charge." }
+            { "date": "2026-10-03", "type": "mechanical impact", "note": "Fell from a bike carrier and cracked the housing near cell group 3." },
+            { "date": "2026-10-04", "type": "temperature alarm", "note": "Cell group 3 reached 58 °C while charging, so the BMS stopped the charge." }
           ],
           "operating_conditions": { "temperature_c_p5": 2, "temperature_c_p95": 41, "hours_above_40_c": 64, "average_state_of_charge_pct": 71 },
           "recorded_at": "2026-11-26T12:15:00Z"

@@ -9,23 +9,48 @@
   --amber: #b45309;
   --ok: #166534;
   --ok-bg: #dcfce7;
+  --ok-line: #a9d8b8;
   --bad: #991b1b;
   --bad-bg: #fee2e2;
   --radius: 14px;
+  --shadow: 0 1px 2px rgba(28, 42, 28, 0.06), 0 2px 8px rgba(28, 42, 28, 0.04);
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   color: var(--ink);
   background: var(--cream);
 }
 
 * { box-sizing: border-box; }
-body { margin: 0; line-height: 1.55; }
+[hidden] { display: none !important; }
+body { margin: 0; line-height: 1.55; background: var(--cream); }
 .wrap { max-width: 1180px; margin: 0 auto; padding: 0 16px; }
 a { color: var(--green); }
+/* A ring for keyboard focus on links, buttons and fields, the chat's included. */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible,
+[tabindex]:focus-visible { outline: 2px solid var(--green-dark); outline-offset: 2px; }
+/* Dialog headings and chat card titles take focus only so that a stray Enter confirms
+   nothing. They are not controls, so they get no ring. */
+[tabindex="-1"]:focus { outline: none; }
+code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
+
+.network-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; padding: 7px 16px; background: #11161d; color: #c9d1d9; font-size: 0.8rem; line-height: 1.4; }
+.network-bar-label { color: #9aa4b1; }
+.network-bar-sites { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 0; list-style: none; }
+.network-bar a { color: #e6edf3; text-decoration: none; }
+.network-bar a:hover { text-decoration: underline; }
+.network-bar a:focus-visible { outline: 2px solid #e6edf3; outline-offset: 2px; border-radius: 2px; }
+.network-bar a[aria-current="page"] { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.network-bar-code { margin-left: auto; }
 
 .masthead { background: var(--green); color: #ffffff; }
 .masthead-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; }
-.brand { display: flex; align-items: center; gap: 10px; color: #ffffff; text-decoration: none; }
-.brand-mark { width: 38px; height: 38px; }
+.brand { display: flex; align-items: center; gap: 10px; color: #ffffff; text-decoration: none; border-radius: 6px; }
+.masthead a:focus-visible { outline-color: #ffffff; }
+.brand-mark { width: 38px; height: 38px; flex: none; }
 .brand-name { display: block; font-weight: 800; }
 .brand-sub { display: block; font-size: 0.85rem; opacity: 0.88; }
 .demo-flag { border: 1px solid rgba(255, 255, 255, 0.6); border-radius: 999px; padding: 2px 10px; font-size: 0.8rem; white-space: nowrap; }
@@ -33,15 +58,32 @@ a { color: var(--green); }
 .hero { padding: 24px 0 8px; }
 .hero h1 { margin: 0 0 8px; font-size: clamp(1.6rem, 4vw, 2.4rem); line-height: 1.2; }
 .hero > p { max-width: 75ch; color: var(--ink-soft); }
+/* The four steps also show how far the advisor has got (CafePage.markStep): an amber
+   edge and number for the step in progress, a green edge and a check mark once done. */
 .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; padding: 0; list-style: none; counter-reset: step; margin: 16px 0 0; }
-.steps li { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 12px 12px 44px; position: relative; font-size: 0.92rem; }
+.steps li { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 12px 12px 44px; position: relative; font-size: 0.92rem; box-shadow: var(--shadow); }
 .steps li::before { counter-increment: step; content: counter(step); position: absolute; left: 12px; top: 12px; width: 24px; height: 24px; border-radius: 50%; background: var(--green); color: #ffffff; display: grid; place-items: center; font-weight: 700; font-size: 0.85rem; }
+/* The thicker left edge takes its 3 px from the padding, so the text does not move. */
+.steps li[data-state] { border-left-width: 4px; padding-left: 41px; }
+.steps li[data-state]::before { left: 9px; }
+.steps li[data-state="current"] { border-left-color: var(--amber); }
+.steps li[data-state="current"]::before { background: var(--amber); }
+.steps li[data-state="done"] { border-color: var(--ok-line); border-left-color: var(--ok); }
+.steps li[data-state="done"]::before { content: "✓"; content: "✓" / "Done"; background: var(--ok); }
+.step-detail { display: block; margin-top: 4px; font-size: 0.82rem; color: var(--ink-soft); }
+.step-detail:empty { display: none; }
+.step-id { white-space: nowrap; }
 
 .layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 18px; margin-top: 18px; align-items: start; }
+.assistant h2 { margin: 0 0 6px; font-size: 1.35rem; line-height: 1.25; }
+.assistant > p { margin: 6px 0; }
+#assistant-status { font-size: 0.9rem; color: var(--ink-soft); }
 .side { display: grid; gap: 14px; }
-.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow); }
 .card h2 { margin: 0 0 8px; font-size: 1.05rem; }
-.trust-status { margin: 0 0 8px; font-size: 0.85rem; padding: 3px 10px; border-radius: 999px; display: inline-block; background: #fff4d6; }
+.card > p:not(.trust-status) { margin: 8px 0; }
+.card > p:last-child { margin-bottom: 0; }
+.trust-status { margin: 0 0 8px; font-size: 0.85rem; padding: 3px 10px; border-radius: 10px; display: inline-block; background: #fff4d6; }
 .trust-status.ok { background: var(--ok-bg); color: var(--ok); }
 .trust-status.bad { background: var(--bad-bg); color: var(--bad); }
 .trust-list { margin: 0; padding-left: 18px; font-size: 0.9rem; }
@@ -49,25 +91,61 @@ a { color: var(--green); }
 .trust-list li.ok::marker { color: var(--ok); }
 .trust-list li.bad { color: var(--bad); }
 .demo-kit table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
-.demo-kit td, .demo-kit th { text-align: left; padding: 4px 2px; border-bottom: 1px solid var(--line); }
+.demo-kit td, .demo-kit th { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--line); }
+.demo-kit th { font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink-soft); }
+.demo-kit td { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.demo-kit tbody tr:last-child td { border-bottom: 0; }
+/* One click selects a whole owner code, ready to paste in Tidewheel's window. */
+.demo-kit code { padding: 1px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--cream); font-size: 0.85rem; user-select: all; }
 .hint { font-size: 0.85rem; color: var(--ink-soft); }
 
 .comparison { margin-top: 18px; }
-.table-scroll { overflow-x: auto; }
+/* A shade shows at each edge of the table that has columns hidden past it. The white covers scroll with the table and hide a shade once that end is reached. */
+.table-scroll {
+  overflow-x: auto;
+  background:
+    linear-gradient(to right, var(--card) 40%, rgba(255, 255, 255, 0)) left / 40px 100% no-repeat local,
+    linear-gradient(to left, var(--card) 40%, rgba(255, 255, 255, 0)) right / 40px 100% no-repeat local,
+    linear-gradient(to right, rgba(28, 42, 28, 0.18), rgba(28, 42, 28, 0)) left / 14px 100% no-repeat scroll,
+    linear-gradient(to left, rgba(28, 42, 28, 0.18), rgba(28, 42, 28, 0)) right / 14px 100% no-repeat scroll;
+}
 .comparison table { width: 100%; border-collapse: collapse; font-size: 0.93rem; }
 .comparison th, .comparison td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
 .comparison thead th { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink-soft); }
-.tag { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; vertical-align: middle; }
+.comparison tbody th { min-width: 10rem; }
+.tag { display: inline-block; margin-left: 2px; padding: 1px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; vertical-align: middle; white-space: nowrap; }
 .tag-value { background: #e0f2fe; color: #075985; }
 .tag-co2 { background: var(--ok-bg); color: var(--ok); }
 .flag { display: block; font-weight: 400; font-size: 0.8rem; color: var(--bad); margin-top: 3px; }
-.notes { font-size: 0.82rem; color: var(--ink-soft); }
-.decision-log { padding-left: 18px; }
-.receipt-line { font-size: 0.82rem; color: var(--ink-soft); font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
+.option-info { display: block; font-weight: 400; font-size: 0.8rem; color: var(--ink-soft); margin-top: 3px; }
+.notes { margin: 12px 0 0; padding-left: 18px; font-size: 0.82rem; color: var(--ink-soft); }
+.notes li + li { margin-top: 3px; }
+.decision-log { margin: 0; padding-left: 18px; }
+.decision-log li { margin: 6px 0; overflow-wrap: anywhere; }
+.receipt-line { font-size: 0.82rem; color: var(--ink-soft); font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; overflow-wrap: anywhere; }
+.chain-warning { font-size: 0.85rem; color: var(--bad); }
 #decisions { margin-top: 18px; }
 .footer { padding: 18px 16px 40px; font-size: 0.85rem; color: var(--ink-soft); }
+.footer p { margin: 4px 0; }
 
 @media (max-width: 900px) {
   .layout { grid-template-columns: 1fr; }
   .brand-sub { display: none; }
+}
+
+/* On a phone each option is a card: its title across the top, then the five figures in
+   two columns, each under its column's name. The header row stays for screen readers. */
+@media (max-width: 600px) {
+  .table-scroll { background: none; }
+  .comparison table, .comparison tbody { display: block; }
+  .comparison thead { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
+  .comparison tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+  .comparison tbody tr + tr { margin-top: 10px; }
+  .comparison tbody th { grid-column: 1 / -1; min-width: 0; padding: 0 0 10px; overflow-wrap: anywhere; }
+  .comparison tbody td { padding: 0; border: 0; }
+  .comparison tbody td::before { content: attr(data-label); display: block; font-size: 0.7rem; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--ink-soft); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }

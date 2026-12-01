@@ -1,11 +1,14 @@
 // Serve every PassportLoop site locally, each on its own host name and port.
 //
-// Static files come from sites/<site>/public with the headers the agentify-website skill
-// asks a host to send: CORS only on the public agent files, a CSP on the coded-tool worker,
-// no caching and no framing block. Requests to /api/* and /mcp go to the site's
-// server/handler.js, the same code the Cloudflare Pages Functions run in production.
-// Each request is logged with its Origin and whether an Authorization header came, never
-// any header value, so you can check that a key or token never reaches the wrong site.
+// Static files come from sites/<site>/public with the headers in the site's generated
+// _headers file, plus Cache-Control: no-store. Cloudflare Pages also adds
+// Access-Control-Allow-Origin: * to every static file, but this server adds it only
+// where _headers does. A path with no file gets the site's 404.html with status 404, as
+// on Pages.
+// Requests to /api/* and /mcp go to the site's server/handler.js, the same code the
+// Cloudflare Pages Functions run in production.
+// Each request is logged with its Origin and whether it carried an Authorization header,
+// but never that header's value, so you can check which sites receive a key or token.
 //
 // Usage: node tools/serve_all.mjs [local] [--only tidewheel,registry]
 import http from "node:http";
@@ -13,6 +16,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { readFile, realpath, stat } from "node:fs/promises";
 import { dirname, extname, join, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { parseArgs } from "node:util";
 
 /**
  * Runs one local HTTP server per site.
@@ -22,11 +26,6 @@ class LocalSites {
    * The repository's root folder.
    */
   static REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-
-  /**
-   * The policy for the runtime's coded-tool worker, as the skill's hosting guide gives it.
-   */
-  static WORKER_CSP = "default-src 'none'; script-src blob:; connect-src 'none'; worker-src 'none'";
 
   /**
    * Content types by file extension.
@@ -47,20 +46,6 @@ class LocalSites {
   };
 
   /**
-   * Public files that other sites' browsers read, so they get Access-Control-Allow-Origin: *.
-   */
-  static PUBLIC_FILE_PATTERNS = [
-    /^\/agent-manifest\.json$/,
-    /^\/[a-z0-9_]+\.network\.json$/,
-    /^\/links\.json$/,
-    /^\/agent-mcp\.json$/,
-    /^\/\.well-known\/.+\.json$/,
-    /^\/site-config\.json$/,
-    /^\/trust-list\.json$/,
-    /^\/data\/passports-public\.json$/,
-  ];
-
-  /**
    * Start the servers.
    *
    * :param environmentName: The config to read, such as "local".
@@ -69,6 +54,12 @@ class LocalSites {
    */
   static async run(environmentName, onlySites) {
     const config = JSON.parse(readFileSync(join(LocalSites.REPO_ROOT, "config", `sites.${environmentName}.json`), "utf8"));
+    const buildProblem = LocalSites.buildProblem(config, environmentName);
+    if (buildProblem) {
+      console.error(buildProblem);
+      process.exitCode = 1;
+      return;
+    }
     for (const [siteKey, site] of Object.entries(config.sites)) {
       if (onlySites && !onlySites.includes(siteKey)) {
         continue;
@@ -96,6 +87,27 @@ class LocalSites {
   }
 
   /**
+   * Check that every site was built for the environment being served.
+   *
+   * :param config: The environment's site config.
+   * :param environmentName: The environment being served.
+   * :return: What to run first, or null when every site matches.
+   */
+  static buildProblem(config, environmentName) {
+    for (const site of Object.values(config.sites)) {
+      const builtConfigPath = join(LocalSites.REPO_ROOT, site.folder, "public", "site-config.json");
+      if (!existsSync(builtConfigPath)) {
+        return `${site.name} is not built yet. Run node tools/make_keys.mjs, then node tools/build_all.mjs ${environmentName}.`;
+      }
+      const builtFor = JSON.parse(readFileSync(builtConfigPath, "utf8")).environment;
+      if (builtFor !== environmentName) {
+        return `The sites were last built for "${builtFor}". Run node tools/build_all.mjs ${environmentName} first.`;
+      }
+    }
+    return null;
+  }
+
+  /**
    * The values a site's server gets, as Cloudflare would give them through env.
    *
    * :param siteKey: The site's key.
@@ -106,7 +118,6 @@ class LocalSites {
     const keyPath = join(secretsFolder, `${siteKey}.private.jwk.json`);
     return {
       SIGNING_KEY_JWK: existsSync(keyPath) ? readFileSync(keyPath, "utf8") : "",
-      DEMO_STAFF_PINS: process.env.PASSPORTLOOP_STAFF_PINS || "",
     };
   }
 
@@ -210,25 +221,49 @@ class LocalSites {
         throw new Error("outside");
       }
     } catch {
-      response.writeHead(404, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" });
-      response.end("Not found");
+      const notFoundPath = join(publicFolder, "404.html");
+      const hasNotFoundPage = existsSync(notFoundPath);
+      response.writeHead(404, { "Content-Type": hasNotFoundPage ? "text/html; charset=utf-8" : "text/plain; charset=utf-8", "Cache-Control": "no-store" });
+      response.end(method === "HEAD" ? undefined : hasNotFoundPage ? await readFile(notFoundPath) : "Not found");
       return 404;
     }
     const headers = {
       "Content-Type": LocalSites.TYPES[extname(filePath).toLowerCase()] || "application/octet-stream",
       "Cache-Control": "no-store",
-      "X-Content-Type-Options": "nosniff",
     };
-    if (LocalSites.PUBLIC_FILE_PATTERNS.some((pattern) => pattern.test(relativePath))) {
-      headers["Access-Control-Allow-Origin"] = "*";
-    }
-    if (relativePath === "/runtime/sandbox-worker.js") {
-      headers["Content-Security-Policy"] = LocalSites.WORKER_CSP;
+    for (const rule of LocalSites.headerRules(publicFolder)) {
+      if (rule.pattern.test(relativePath)) {
+        Object.assign(headers, rule.headers);
+      }
     }
     const content = await readFile(filePath);
     response.writeHead(200, headers);
     response.end(method === "HEAD" ? undefined : content);
     return 200;
+  }
+
+  /**
+   * Read a site's generated _headers file, so the local server sends the headers it sets.
+   * A * in a path matches any characters.
+   *
+   * :param publicFolder: The site's public folder.
+   * :return: A list of {pattern, headers}.
+   */
+  static headerRules(publicFolder) {
+    const rules = [];
+    for (const line of readFileSync(join(publicFolder, "_headers"), "utf8").split("\n")) {
+      if (!line.trim()) {
+        continue;
+      }
+      if (/^\S/.test(line)) {
+        const pattern = line.trim().replace(/[.+?^${}()|[\]\\]/g, "\\$&").replaceAll("*", ".*");
+        rules.push({ pattern: new RegExp(`^${pattern}$`), headers: {} });
+      } else {
+        const separator = line.indexOf(":");
+        rules.at(-1).headers[line.slice(0, separator).trim()] = line.slice(separator + 1).trim();
+      }
+    }
+    return rules;
   }
 
   /**
@@ -246,8 +281,12 @@ class LocalSites {
   }
 }
 
-const argumentList = process.argv.slice(2);
-const onlyIndex = argumentList.indexOf("--only");
-const onlySites = onlyIndex >= 0 ? argumentList[onlyIndex + 1].split(",") : null;
-const environmentName = argumentList.find((argument, index) => !argument.startsWith("--") && index !== onlyIndex + 1) || "local";
-await LocalSites.run(environmentName, onlySites);
+// Only the local environment has host names and ports to listen on.
+const { values: options, positionals } = parseArgs({ options: { only: { type: "string" } }, allowPositionals: true });
+const siteKeys = Object.keys(JSON.parse(readFileSync(join(LocalSites.REPO_ROOT, "config", "sites.local.json"), "utf8")).sites);
+const onlySites = options.only ? options.only.split(",") : null;
+if (positionals.some((positional) => positional !== "local") || (onlySites || []).some((siteKey) => !siteKeys.includes(siteKey))) {
+  console.error(`Usage: node tools/serve_all.mjs [local] [--only ${siteKeys.join(",")}]`);
+  process.exit(2);
+}
+await LocalSites.run("local", onlySites);

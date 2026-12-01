@@ -79,6 +79,8 @@ test("a token signed with another key, for another service, from another page or
 
   const longToken = await OperatorToken.issue(claimsFor(REPAIRER_ORIGIN, { exp: NOW_SECONDS + 86400 }), repairerKeys.privateJwk, "quayside-1");
   assert.match((await OperatorToken.verify(longToken, verifiedList, { audience: MAKER_ORIGIN, now: NOW })).reason, /invalid lifetime/);
+  const backwardsToken = await OperatorToken.issue(claimsFor(REPAIRER_ORIGIN, { exp: NOW_SECONDS - 30 }), repairerKeys.privateJwk, "quayside-1");
+  assert.match((await OperatorToken.verify(backwardsToken, verifiedList, { audience: MAKER_ORIGIN, now: NOW })).reason, /invalid lifetime/);
 
   assert.match((await OperatorToken.verify("not-a-token", verifiedList, { audience: MAKER_ORIGIN, now: NOW })).reason, /malformed/);
   assert.match((await OperatorToken.verify(undefined, verifiedList, { audience: MAKER_ORIGIN, now: NOW })).reason, /No operator access token/);
@@ -93,4 +95,15 @@ test("a token from an unknown origin is refused, and a revoked operator's token 
   const revokedResult = await OperatorToken.verify(revokedToken, verifiedList, { audience: MAKER_ORIGIN, now: NOW });
   assert.equal(revokedResult.ok, true, "the signature is genuine; the access decision refuses it");
   assert.equal(revokedResult.operator.status, "revoked");
+});
+
+test("a token with alg none, with parts that are not JSON objects, or issued in the future is refused", async () => {
+  const { repairerKeys, verifiedList } = await setup();
+  const encode = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
+  const unsignedToken = `${encode({ alg: "none", kid: "quayside-1" })}.${encode(claimsFor(REPAIRER_ORIGIN))}.`;
+  assert.match((await OperatorToken.verify(unsignedToken, verifiedList, { audience: MAKER_ORIGIN, now: NOW })).reason, /unsupported algorithm/);
+  const nullPartsToken = `${encode(null)}.${encode(null)}.AA`;
+  assert.match((await OperatorToken.verify(nullPartsToken, verifiedList, { audience: MAKER_ORIGIN, now: NOW })).reason, /cannot be read/);
+  const earlyToken = await OperatorToken.issue(claimsFor(REPAIRER_ORIGIN, { iat: NOW_SECONDS + 300, exp: NOW_SECONDS + 900 }), repairerKeys.privateJwk, "quayside-1");
+  assert.match((await OperatorToken.verify(earlyToken, verifiedList, { audience: MAKER_ORIGIN, now: NOW })).reason, /not valid yet/);
 });

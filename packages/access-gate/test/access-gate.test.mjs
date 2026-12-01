@@ -102,7 +102,7 @@ test("the battery-model tier opens only for an active operator whose role fits t
 
   const revokedDecision = AccessGate.decide(modelRequest(REVOKED_ORIGIN, "repair"), evidence, NOW);
   assert.equal(revokedDecision.allowed, false);
-  assert.match(revokedDecision.reason, /revoked .* on 2026-11-20: safety certification lapsed/);
+  assert.match(revokedDecision.reason, /registry credential was revoked on 20 Nov 2026 because safety certification lapsed/);
 
   const unknownDecision = AccessGate.decide(modelRequest(UNKNOWN_ORIGIN, "repair"), evidence, NOW);
   assert.equal(unknownDecision.allowed, false);
@@ -200,4 +200,68 @@ test("the access log chain detects a changed or removed record", async () => {
 
   const shortenedRecords = [records[0], records[2]];
   assert.equal((await AccessLog.verifyChain(shortenedRecords)).index, 1);
+});
+
+test("Object.prototype names and arrays are never purposes or tiers", async () => {
+  const { keys, signedList } = await signedTrustList();
+  const verifiedList = (await TrustList.verify(signedList, keys.publicJwk, NOW)).list;
+  for (const purpose of ["constructor", "toString", "__proto__", ["repair"], ["residual_value_assessment"]]) {
+    const modelDecision = AccessGate.decide({ tier: "legitimate_interest_model", callerOrigin: REPAIRER_ORIGIN, purpose: purpose }, { verifiedList: verifiedList, ownerConsent: null }, NOW);
+    assert.match(modelDecision.reason, /not one the regulation names/);
+    const consent = { passport_id: "TW-LMT-000123", recipient_origin: OWNER_SITE_ORIGIN, purpose: purpose, confirmed_at: "2026-12-01T09:58:00.000Z", method: "owner_code" };
+    const individualDecision = AccessGate.decide({ tier: "individual", callerOrigin: OWNER_SITE_ORIGIN, purpose: purpose, passportId: "TW-LMT-000123" }, { verifiedList: null, ownerConsent: consent }, NOW);
+    assert.match(individualDecision.reason, /not one Article 14\(2\) names/);
+  }
+  const arrayTierDecision = AccessGate.decide({ tier: ["individual"], callerOrigin: REPAIRER_ORIGIN, purpose: "repair", passportId: "TW-LMT-000123" }, { verifiedList: verifiedList, ownerConsent: null }, NOW);
+  assert.match(arrayTierDecision.reason, /Unknown passport tier/);
+});
+
+test("an expired or suspended operator credential and a consent dated in the future are refused", async () => {
+  const { keys, signedList } = await signedTrustList({
+    operators: [
+      { origin: REPAIRER_ORIGIN, name: "Quayside Volt Repair", roles: ["repairer"], status: "active", valid_until: "2026-11-30T00:00:00.000Z" },
+      { origin: RECYCLER_ORIGIN, name: "Driftwood Exchange", roles: ["recycler"], status: "suspended" },
+    ],
+  });
+  const evidence = { verifiedList: (await TrustList.verify(signedList, keys.publicJwk, NOW)).list, ownerConsent: null };
+  assert.match(AccessGate.decide({ tier: "legitimate_interest_model", callerOrigin: REPAIRER_ORIGIN, purpose: "repair" }, evidence, NOW).reason, /expired on 2026-11-30/);
+  assert.match(AccessGate.decide({ tier: "legitimate_interest_model", callerOrigin: RECYCLER_ORIGIN, purpose: "recycling" }, evidence, NOW).reason, /"suspended", not active/);
+  const futureConsent = { passport_id: "TW-LMT-000123", recipient_origin: OWNER_SITE_ORIGIN, purpose: "energy_market", confirmed_at: "2026-12-01T10:05:00.000Z", method: "owner_code" };
+  const futureDecision = AccessGate.decide({ tier: "individual", callerOrigin: OWNER_SITE_ORIGIN, purpose: "energy_market", passportId: "TW-LMT-000123" }, { verifiedList: null, ownerConsent: futureConsent }, NOW);
+  assert.equal(futureDecision.allowed, false);
+});
+
+test("canonical JSON keeps a __proto__ member and sorts integer-like keys as text", () => {
+  assert.equal(CanonicalJson.stringify(JSON.parse('{"__proto__":{"x":1},"a":2}')), '{"__proto__":{"x":1},"a":2}');
+  assert.equal(CanonicalJson.stringify({ b: 1, 10: 2, 2: 3 }), '{"10":2,"2":3,"b":1}');
+});
+
+test("overlapping appends keep the chain intact, and its newest part verifies from its start hash", async () => {
+  const records = [];
+  await Promise.all([1, 2, 3, 4].map((number) => AccessLog.append(records, { number: number })));
+  assert.deepEqual(records.map((record) => record.entry.number), [1, 2, 3, 4]);
+  assert.deepEqual(await AccessLog.verifyChain(records), { ok: true });
+  assert.deepEqual(await AccessLog.verifyChain(records.slice(2), records[1].hash), { ok: true });
+});
+
+test("an authority may read the battery-model and authority tiers", async () => {
+  const { keys, signedList } = await signedTrustList({
+    operators: [{ origin: UNKNOWN_ORIGIN, name: "Marrow Point Market Surveillance", roles: ["market_surveillance"], status: "active" }],
+  });
+  const evidence = { verifiedList: (await TrustList.verify(signedList, keys.publicJwk, NOW)).list, ownerConsent: null };
+  assert.equal(AccessGate.decide({ tier: "authority", callerOrigin: UNKNOWN_ORIGIN }, evidence, NOW).allowed, true);
+  assert.equal(AccessGate.decide({ tier: "legitimate_interest_model", callerOrigin: UNKNOWN_ORIGIN }, evidence, NOW).allowed, true);
+  const modelRelease = await AccessGate.release(samplePassport(), { tier: "legitimate_interest_model", callerOrigin: UNKNOWN_ORIGIN, purpose: "curiosity", passportId: "TW-LMT-000123" }, evidence, { now: NOW });
+  assert.equal(modelRelease.facts.purpose, "market_surveillance");
+  assert.equal(modelRelease.facts.legal_basis, "Regulation (EU) 2023/1542, Annex XIII point 2; Article 77(2), second subparagraph, point (b)");
+  const authorityRelease = await AccessGate.release(samplePassport(), { tier: "authority", callerOrigin: UNKNOWN_ORIGIN, passportId: "TW-LMT-000123" }, evidence, { now: NOW });
+  assert.equal(authorityRelease.facts.purpose, "market_surveillance");
+  assert.equal(authorityRelease.facts.legal_basis, "Regulation (EU) 2023/1542, Annex XIII point 3; Article 77(2), second subparagraph, point (b)");
+});
+
+test("a revocation date is written as day, short month and year, and an unreadable one is kept as given", () => {
+  assert.equal(AccessGate.readableDate("2026-11-20"), "20 Nov 2026");
+  assert.equal(AccessGate.readableDate("2026-01-05T09:00:00Z"), "5 Jan 2026");
+  assert.equal(AccessGate.readableDate("2026-13-01"), "2026-13-01");
+  assert.equal(AccessGate.readableDate("last week"), "last week");
 });

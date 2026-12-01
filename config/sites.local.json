@@ -1,6 +1,6 @@
 {
   "environment": "local",
-  "note": "Each site gets its own host name, so the runtime's key cookie on loopback hosts never reaches another site. Partner sites (Tidewheel, both shops) use the three host names the agentify-website build accepts over http: 127.0.0.1, localhost and [::1]. The café and the registry are never called as partners, so they use *.localhost names, which browsers resolve to this machine.",
+  "note": "Each site gets its own host name, so the runtime's key cookie on loopback hosts never reaches another site. Partner sites (Tidewheel, both shops) use the three host names the agentify-website build accepts over http: 127.0.0.1, localhost and [::1]. The café and the registry are never called as partners, so they use *.localhost names. Browsers resolve these to this machine. Node may not on every system, so tools/live_check.mjs calls both sites at the address in their host field, and Tidewheel's server fetches the registry's trust list from that address (registry_trust_list_url in server-config.json).",
   "sites": {
     "tidewheel": {
       "name": "Tidewheel Bikes",
@@ -16,7 +16,6 @@
       "network": "quayside_repair",
       "origin": "http://localhost:8081",
       "host": "127.0.0.1",
-      "open_as": "localhost",
       "port": 8081
     },
     "cellbarrow": {
@@ -38,7 +37,6 @@
     "registry": {
       "name": "Marrow Point Battery Registry",
       "folder": "sites/registry",
-      "network": "battery_registry",
       "origin": "http://registry.localhost:8084",
       "host": "127.0.0.1",
       "port": 8084

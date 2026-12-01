@@ -1,6 +1,6 @@
 {
   "environment": "prod",
-  "note": "Each site is its own Cloudflare Pages project, so each is its own HTTPS origin.",
+  "note": "Each site is its own Cloudflare Pages project (pages_project), so each has its own HTTPS origin. The signed trust list stays valid for trust_list_validity_days after the build. When it expires, every site rejects it and Tidewheel releases no repair dossiers, so run build_all.mjs prod and redeploy all five sites before then.",
   "trust_list_validity_days": 75,
   "sites": {
     "tidewheel": {
@@ -34,7 +34,6 @@
     "registry": {
       "name": "Marrow Point Battery Registry",
       "folder": "sites/registry",
-      "network": "battery_registry",
       "origin": "https://passportloop-registry.pages.dev",
       "pages_project": "passportloop-registry"
     }

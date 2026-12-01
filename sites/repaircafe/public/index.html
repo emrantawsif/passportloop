@@ -5,12 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Marrow Point Repair Café · Battery advice</title>
   <meta name="description" content="A neutral, fictional community advisor that helps e-bike owners keep, repair, replace or recycle a battery, using its EU battery passport.">
+  <meta name="theme-color" content="#2f6b3f">
+  <meta property="og:title" content="Marrow Point Repair Café · Battery advice">
+  <meta property="og:description" content="A neutral, fictional community advisor that helps e-bike owners keep, repair, replace or recycle a battery, using its EU battery passport.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./styles.css">
   <link rel="stylesheet" href="./assistant.css">
   <script type="module" src="./js/cafe-page.js"></script>
   <script type="module" src="./site.js"></script>
 </head>
 <body>
+  <nav id="network-bar" class="network-bar" aria-label="PassportLoop demo sites"></nav>
   <header class="masthead">
     <div class="wrap masthead-row">
       <a class="brand" href="./">
@@ -23,13 +29,13 @@
 
   <main class="wrap">
     <section class="hero">
-      <h1>Is your e-bike battery worth repairing?</h1>
-      <p>Our advisor reads your battery's passport, asks you to share its health, gets quotes from repair shops and checks they are registered. It then sets out what each choice costs, how long it lasts and its CO₂, and you decide.</p>
-      <ol class="steps">
-        <li><strong>Passport.</strong> The public facts, from the maker's site.</li>
-        <li><strong>Health.</strong> You share it in the maker's own window, with your owner code.</li>
-        <li><strong>Quotes.</strong> From repair shops, checked against the registry.</li>
-        <li><strong>Your choice.</strong> Keep, repair, replace or recycle, with a receipt.</li>
+      <h1>Battery advice for e-bike owners</h1>
+      <p>The advisor compares keeping, repairing, replacing and recycling your battery by cost, range, useful life and CO₂.</p>
+      <ol class="steps" aria-live="polite">
+        <li id="step-passport">The advisor gets the battery's public passport from the maker's site. <span class="step-detail"></span></li>
+        <li id="step-health">You share the battery's health in the maker's own window, with your owner code. <span class="step-detail"></span></li>
+        <li id="step-quotes">The advisor gets quotes from repair shops and checks each shop in the registry. <span class="step-detail"></span></li>
+        <li id="step-choice">You choose to keep, repair, replace or recycle the battery, and the advisor records your choice in this browser, with a receipt. <span class="step-detail"></span></li>
       </ol>
     </section>
 
@@ -37,8 +43,8 @@
       <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
         <h2 id="assistant-heading">Ask the Repair Café advisor</h2>
         <p>Try: "My battery TW-LMT-000123 doesn't last long any more. Is it worth repairing?"</p>
-        <p class="assistant-note">Your messages and this page's data go to the LLM provider you choose in the settings below. Before the advisor contacts another site, you see a card and decide. You confirm anything that cannot be undone before it happens.</p>
-        <p id="assistant-status" role="status">Connecting the assistant… If this message stays, the assistant could not load. You can still use the page directly.</p>
+        <p class="assistant-note hint">Your messages and this page's data go to the AI provider you choose in AI model settings below. You are asked before the advisor contacts another site and before it records your decision.</p>
+        <p id="assistant-status" role="status">Connecting the advisor… If this message stays, the advisor could not load. Reload the page to try again.</p>
         <div id="agent-app">
           <div data-ns-slot="header"></div>
           <div class="assistant-panels">
@@ -51,16 +57,16 @@
 
       <aside class="side">
         <section class="card" aria-labelledby="trust-title">
-          <h2 id="trust-title">Who may open repair data</h2>
+          <h2 id="trust-title">Who may read repair dossiers</h2>
           <p id="trust-status" class="trust-status">Checking the registry…</p>
           <ul id="trust-list" class="trust-list"></ul>
-          <p class="hint">From the <a id="registry-link" href="#">Marrow Point Battery Registry</a>'s signed list.</p>
+          <p class="hint">Published by the <a id="registry-link" href="#">Marrow Point Battery Registry</a>.</p>
         </section>
         <section class="card demo-kit" aria-labelledby="demo-title">
           <h2 id="demo-title">Demo kit</h2>
-          <p>Fictional batteries from <a id="tidewheel-link" href="#">Tidewheel Bikes</a>. You type the owner code only in Tidewheel's window.</p>
+          <p>Demo batteries from <a id="tidewheel-link" href="#">Tidewheel Bikes</a>. Type an owner code only in Tidewheel's window, never in the chat.</p>
           <table>
-            <thead><tr><th scope="col">Passport</th><th scope="col">Owner code</th></tr></thead>
+            <thead><tr><th scope="col">Passport ID</th><th scope="col">Owner code</th></tr></thead>
             <tbody>
               <tr><td>TW-LMT-000123</td><td><code>TW-7Q4K-2M9P</code></td></tr>
               <tr><td>TW-LMT-000456</td><td><code>TW-3J8D-6X2L</code></td></tr>
@@ -74,11 +80,11 @@
     <section id="comparison" class="card comparison" hidden aria-labelledby="comparison-title">
       <h2 id="comparison-title">Options</h2>
       <div class="table-scroll">
-        <table>
-          <thead>
-            <tr><th scope="col">Option</th><th scope="col">Cost</th><th scope="col">Range now</th><th scope="col">Useful life</th><th scope="col">Cost per year</th><th scope="col">Extra CO₂</th></tr>
+        <table role="table">
+          <thead role="rowgroup">
+            <tr role="row"><th scope="col" role="columnheader">Option</th><th scope="col" role="columnheader">Cost</th><th scope="col" role="columnheader">Range</th><th scope="col" role="columnheader">Useful life</th><th scope="col" role="columnheader">Cost per year</th><th scope="col" role="columnheader">Extra CO₂</th></tr>
           </thead>
-          <tbody id="comparison-rows"></tbody>
+          <tbody id="comparison-rows" role="rowgroup"></tbody>
         </table>
       </div>
       <ul id="comparison-notes" class="notes"></ul>
@@ -86,12 +92,14 @@
 
     <section id="decisions" class="card" hidden aria-labelledby="decisions-title">
       <h2 id="decisions-title">Your decisions (kept in this browser)</h2>
+      <p id="decision-chain" class="chain-warning" hidden></p>
       <ul id="decision-log" class="decision-log"></ul>
     </section>
   </main>
 
   <footer class="wrap footer">
-    <p>The Marrow Point Repair Café is fictional. Part of PassportLoop, an open-source demo for the Open Agentic Web Challenge. Figures are estimates for comparing options, not advice.</p>
+    <p>Repair evenings: every Thursday, 18:00–21:00, at Marrow Point library.</p>
+    <p>The Marrow Point Repair Café is fictional. This page is part of PassportLoop, an open-source demo for the Open Agentic Web Challenge.</p>
   </footer>
 </body>
 </html>
